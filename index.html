@@ -76,14 +76,95 @@
     <div id="avatar-modal-content" class="animate-slide-up" onclick="event.stopPropagation()"></div>
   </div>
 
-  <script type="module">
+  <script>
     // =========================================================================
-    // 1. MULTIPLAYER & CORE CONSTANTS (NETLIFY SYNC + ZERO-FLICKER)
+    // 0. PROCEDURAL WEB AUDIO SOUND ENGINE (ZERO EXTERNAL FILES NEEDED)
+    // =========================================================================
+    const SoundFX = (() => {
+      let ctx = null;
+      let muted = false;
+      try {
+        muted = localStorage.getItem('bcbc_sound_muted') === '1';
+      } catch (e) {}
+
+      function ensureCtx() {
+        if (muted) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, type = 'sine', duration = 0.14, volume = 0.16, delay = 0) {
+        const c = ensureCtx();
+        if (!c) return;
+        const start = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      }
+
+      return {
+        isMuted: () => muted,
+        toggleMute: () => {
+          muted = !muted;
+          try { localStorage.setItem('bcbc_sound_muted', muted ? '1' : '0'); } catch (e) {}
+          if (!muted) playTone(587.33, 'triangle', 0.12, 0.15);
+          return muted;
+        },
+        bid: () => {
+          playTone(523.25, 'triangle', 0.11, 0.18, 0);
+          playTone(783.99, 'triangle', 0.18, 0.2, 0.07);
+        },
+        outbid: () => {
+          playTone(440, 'sawtooth', 0.12, 0.12, 0);
+          playTone(349.23, 'sawtooth', 0.18, 0.12, 0.09);
+        },
+        pass: () => {
+          playTone(260, 'sine', 0.12, 0.14, 0);
+        },
+        gavel: () => {
+          playTone(150, 'square', 0.12, 0.22, 0);
+          playTone(110, 'triangle', 0.22, 0.25, 0.05);
+          playTone(659.25, 'triangle', 0.25, 0.16, 0.18);
+        },
+        tick: () => {
+          playTone(880, 'sine', 0.05, 0.08, 0);
+        },
+        fanfare: () => {
+          playTone(523.25, 'triangle', 0.18, 0.18, 0);
+          playTone(659.25, 'triangle', 0.18, 0.18, 0.12);
+          playTone(783.99, 'triangle', 0.18, 0.18, 0.24);
+          playTone(1046.5, 'triangle', 0.42, 0.22, 0.36);
+        },
+        tap: () => {
+          playTone(620, 'sine', 0.06, 0.1, 0);
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 1. MULTIPLAYER & CORE CONSTANTS (OPTIMISTIC QUEUED SYNC + ZERO FLICKER)
     // =========================================================================
     let pollInterval = null;
     let lastRenderedHash = '';
-    let isSyncing = false;
+    let syncQueue = Promise.resolve();
+    let pendingMutations = 0;
     let isFetchingPoll = false;
+    let lastTickSecond = -1;
+
     const API_URL = "/.netlify/functions/room";
     const BID_DURATION_MS = 30000;    // 30-second bidding clock
     const REVEAL_DURATION_MS = 5000;  // 5-second inter-player reveal overlay
@@ -484,7 +565,6 @@
       { id: 'p_cancelo22', name: 'João Cancelo', club: 'Manchester City', season: '2021–22', pos: 'LB', altPos: ['RB', 'LWB', 'CM'], age: 27, league: 'Premier League', marketValue: '€65.0M', lastIncrease: 'Mar 2022', goals: 3, assists: 10, cleanSheets: 19, ovr: 89, archetype: 'Hidden Gem', clues: ['Pioneered the inverted full-back role, playing like a #10 from left-back.', 'Famous outside-of-the-boot trivela assist vs Everton.', 'Named in the PFA Premier League Team of the Year.'] }
     ];
 
-    // Club Rivalry Pairs (Pairs of fierce rivals reduce chemistry)
     const CLUB_RIVALRIES = [
       ['FC Barcelona', 'Real Madrid'],
       ['Liverpool', 'Manchester United'],
@@ -588,6 +668,7 @@
         currentIndex: 0,
         paused: false,
         pausedRemainingMs: 0,
+        rev: 0,
         auction: {
           currentBid: 0,
           highestBidderId: null,
@@ -617,7 +698,7 @@
         toast.style.opacity = '0';
         toast.style.transition = 'opacity 0.25s ease';
         setTimeout(() => toast.remove(), 260);
-      }, 3200);
+      }, 3000);
     }
 
     function getRoomFingerprint(r) {
@@ -778,48 +859,67 @@
     }
 
     // =========================================================================
-    // 7. NETLIFY MULTIPLAYER SYNC & ROOM ACTIONS
+    // 7. OPTIMISTIC QUEUED MULTIPLAYER SYNC (ZERO BID DELAY / ZERO REVERT)
     // =========================================================================
-    async function syncRoomState(mutatorFn) {
+    function syncRoomState(mutatorFn) {
       if (state.mode === 'solo') {
         mutatorFn(state.room);
+        state.room.rev = (state.room.rev || 0) + 1;
         lastRenderedHash = getRoomFingerprint(state.room);
         render();
-        return;
+        return Promise.resolve();
       }
-      if (!state.room.code || isSyncing) return;
-      isSyncing = true;
-      try {
-        const res = await fetch(`${API_URL}?code=${encodeURIComponent(state.room.code)}&t=${Date.now()}`, {
-          cache: 'no-store'
-        });
-        let fresh = null;
-        if (res.ok) {
-          fresh = await res.json();
-        } else {
-          // Fallback to local state if instance cycled so updates are never lost
-          fresh = JSON.parse(JSON.stringify(state.room));
+
+      if (!state.room.code) return Promise.resolve();
+
+      // 1. Apply optimistically right away so UI responds in 0ms with zero lag
+      mutatorFn(state.room);
+      state.room.rev = (state.room.rev || 0) + 1;
+      lastRenderedHash = getRoomFingerprint(state.room);
+      render();
+
+      // 2. Serialize background server sync so concurrent bids never overwrite or revert
+      pendingMutations++;
+      syncQueue = syncQueue.then(async () => {
+        try {
+          const res = await fetch(`${API_URL}?code=${encodeURIComponent(state.room.code)}&t=${Date.now()}`, {
+            cache: 'no-store'
+          });
+          let baseRoom = null;
+          if (res.ok) {
+            const serverRoom = await res.json();
+            // Only adopt server base if it has newer revision than our pre-mutation state
+            if ((serverRoom.rev || 0) >= (state.room.rev || 0)) {
+              baseRoom = serverRoom;
+              mutatorFn(baseRoom);
+              baseRoom.rev = (baseRoom.rev || 0) + 1;
+              state.room = baseRoom;
+              lastRenderedHash = getRoomFingerprint(baseRoom);
+              render();
+            } else {
+              baseRoom = state.room;
+            }
+          } else {
+            baseRoom = state.room;
+          }
+
+          await fetch(`${API_URL}?code=${encodeURIComponent(state.room.code)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(baseRoom)
+          });
+        } catch (err) {
+          console.error("Sync error:", err);
+        } finally {
+          pendingMutations = Math.max(0, pendingMutations - 1);
         }
+      });
 
-        mutatorFn(fresh);
-        fresh.rev = (fresh.rev || 0) + 1;
-        state.room = fresh;
-        lastRenderedHash = getRoomFingerprint(fresh);
-        render();
-
-        await fetch(`${API_URL}?code=${encodeURIComponent(state.room.code)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(fresh)
-        });
-      } catch (err) {
-        console.error("Sync error:", err);
-      } finally {
-        isSyncing = false;
-      }
+      return syncQueue;
     }
 
     window.createOnlineRoom = async () => {
+      SoundFX.tap();
       const nameInput = document.getElementById('input-manager-name');
       const rawName = nameInput ? nameInput.value : state.playerName;
       const name = (rawName || '').trim() || 'Host Gaffer';
@@ -872,7 +972,7 @@
     };
 
     window.joinOnlineRoom = async () => {
-      // Read directly from DOM input as well as state so autofill/mobile keyboards never miss characters
+      SoundFX.tap();
       const codeInputEl = document.getElementById('input-room-code');
       const rawVal = codeInputEl ? codeInputEl.value : state.joinInput;
       const cleaned = (rawVal || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().trim();
@@ -939,7 +1039,7 @@
       render();
 
       pollInterval = setInterval(async () => {
-        if (state.mode !== 'online' || !state.room.code || isSyncing || isFetchingPoll) return;
+        if (state.mode !== 'online' || !state.room.code || pendingMutations > 0 || isFetchingPoll) return;
         isFetchingPoll = true;
         try {
           const res = await fetch(`${API_URL}?code=${encodeURIComponent(code)}&t=${Date.now()}`, {
@@ -947,7 +1047,19 @@
           });
           if (!res.ok) return;
           const fresh = await res.json();
-          if ((fresh.rev || 0) < (state.room.rev || 0)) return;
+          if (pendingMutations > 0) return;
+          if ((fresh.rev || 0) <= (state.room.rev || 0)) return;
+
+          // Sound cue if we were highest bidder and got overtaken, or round sold
+          const prevHighest = state.room.auction?.highestBidderId;
+          const newHighest = fresh.auction?.highestBidderId;
+          if (prevHighest === state.myPlayerId && newHighest && newHighest !== state.myPlayerId) {
+            SoundFX.outbid();
+          } else if (state.room.status === 'bidding' && fresh.status === 'revealing') {
+            SoundFX.gavel();
+          } else if (state.room.status !== 'judging' && fresh.status === 'judging') {
+            SoundFX.fanfare();
+          }
 
           const newHash = getRoomFingerprint(fresh);
           state.room = fresh;
@@ -961,7 +1073,7 @@
         } finally {
           isFetchingPoll = false;
         }
-      }, 950);
+      }, 750);
 
       startGameLoop();
     }
@@ -974,6 +1086,7 @@
     }
 
     window.startSoloMode = () => {
+      SoundFX.tap();
       if (pollInterval) clearInterval(pollInterval);
       const nameInput = document.getElementById('input-manager-name');
       const rawName = nameInput ? nameInput.value : state.playerName;
@@ -1022,6 +1135,7 @@
     };
 
     window.leaveRoom = () => {
+      SoundFX.tap();
       if (pollInterval) clearInterval(pollInterval);
       pollInterval = null;
       state.screen = 'home';
@@ -1031,8 +1145,20 @@
       render();
     };
 
+    window.switchGameTab = (tabName) => {
+      SoundFX.tap();
+      state.activeTab = tabName;
+      render();
+    };
+
+    window.toggleMuteSound = () => {
+      SoundFX.toggleMute();
+      render();
+    };
+
     window.setMatchFormat = (fmt) => {
       if (state.room.hostId !== state.myPlayerId) return;
+      SoundFX.tap();
       syncRoomState((room) => {
         room.format = fmt;
         const defaultForm = Object.keys(FORMAT_CONFIGS[fmt].formations)[0];
@@ -1049,6 +1175,7 @@
         showToast("Need at least 2 managers to start!", "warn");
         return;
       }
+      SoundFX.gavel();
       syncRoomState((room) => {
         room.status = 'bidding';
         room.currentIndex = 0;
@@ -1076,6 +1203,7 @@
     window.togglePauseAuction = () => {
       if (state.room.hostId !== state.myPlayerId) return;
       if (state.room.status !== 'bidding') return;
+      SoundFX.tap();
       syncRoomState((room) => {
         if (!room.paused) {
           room.paused = true;
@@ -1195,6 +1323,11 @@
         showToast("Your squad is already full!", "warn");
         return;
       }
+      // Rule: A player can bid once, and cannot bid again until overtaken by another player
+      if (room.auction.highestBidderId === me.id) {
+        showToast("You already hold the highest bid! Wait until someone outbids you.", "info");
+        return;
+      }
       if ((room.auction.passedIds || []).includes(me.id)) {
         showToast("You already passed on this player.", "warn");
         return;
@@ -1207,10 +1340,11 @@
         return;
       }
 
+      SoundFX.bid();
       syncRoomState((r) => {
         if (r.status !== 'bidding' || r.paused) return;
         const p = r.players[state.myPlayerId];
-        if (!p || (r.auction.passedIds || []).includes(p.id)) return;
+        if (!p || r.auction.highestBidderId === p.id || (r.auction.passedIds || []).includes(p.id)) return;
         const cur = r.auction.currentBid || 0;
         const target = cur === 0 ? 0.5 : Number((cur + increment).toFixed(1));
         if (target > p.budget) return;
@@ -1221,6 +1355,7 @@
         r.auction.lastEvent = `${p.name} bid €${target.toFixed(1)}M!`;
 
         if (shouldEndRoundImmediately(r)) {
+          SoundFX.gavel();
           resolveCurrentAuctionRound(r);
         }
       });
@@ -1238,6 +1373,7 @@
         return;
       }
 
+      SoundFX.pass();
       syncRoomState((r) => {
         if (r.status !== 'bidding' || r.paused) return;
         if (r.auction.highestBidderId === state.myPlayerId) return;
@@ -1248,6 +1384,7 @@
           r.auction.lastEvent = `${me ? me.name : 'Manager'} passed.`;
         }
         if (shouldEndRoundImmediately(r)) {
+          SoundFX.gavel();
           resolveCurrentAuctionRound(r);
         }
       });
@@ -1255,6 +1392,7 @@
 
     window.finishAuctionEarlyAndJudge = () => {
       if (state.room.hostId !== state.myPlayerId) return;
+      SoundFX.gavel();
       syncRoomState((r) => {
         r.status = 'lockin';
         r.paused = false;
@@ -1272,6 +1410,7 @@
     // 9. SQUAD FORMATION, TAP-TO-SWAP & LOCK-IN ACTIONS
     // =========================================================================
     window.changeFormation = (newFormation) => {
+      SoundFX.tap();
       syncRoomState((r) => {
         const me = r.players[state.myPlayerId];
         if (!me) return;
@@ -1290,6 +1429,7 @@
         return;
       }
 
+      SoundFX.tap();
       if (!state.selectedSwapSlot) {
         state.selectedSwapSlot = slotKey;
         render();
@@ -1335,6 +1475,7 @@
     };
 
     window.toggleLockInSquad = () => {
+      SoundFX.gavel();
       syncRoomState((r) => {
         const me = r.players[state.myPlayerId];
         if (!me) return;
@@ -1343,12 +1484,14 @@
         const allLocked = Object.values(r.players || {}).every(p => p.lockedIn);
         if (allLocked) {
           r.status = 'judging';
+          SoundFX.fanfare();
         }
       });
     };
 
     window.forceRevealWinner = () => {
       if (state.room.hostId !== state.myPlayerId) return;
+      SoundFX.fanfare();
       syncRoomState((r) => {
         Object.values(r.players || {}).forEach(p => { p.lockedIn = true; });
         r.status = 'judging';
@@ -1386,6 +1529,11 @@
               barEl.className = 'h-full bg-rose-500 transition-all duration-150';
               labelEl.textContent = '🔥 GOING TWICE!';
               labelEl.className = 'text-[11px] font-extrabold tracking-widest uppercase text-rose-400 animate-urgent';
+              const sec = Math.ceil(remaining / 1000);
+              if (sec > 0 && sec !== lastTickSecond) {
+                lastTickSecond = sec;
+                SoundFX.tick();
+              }
             } else if (remaining <= 14000) {
               barEl.className = 'h-full bg-amber-400 transition-all duration-150';
               labelEl.textContent = '⚡ GOING ONCE...';
@@ -1398,6 +1546,7 @@
           }
 
           if (!room.paused && remaining <= 0 && room.hostId === state.myPlayerId) {
+            SoundFX.gavel();
             syncRoomState((r) => {
               if (r.status === 'bidding' && !r.paused && Date.now() >= (r.auction.deadline || 0)) {
                 resolveCurrentAuctionRound(r);
@@ -1450,6 +1599,8 @@
         if (!b || (r.auction.passedIds || []).includes(b.id) || r.auction.highestBidderId === b.id) return;
 
         if (nextBid <= maxWilling && nextBid <= b.budget && Math.random() > 0.22) {
+          if (r.auction.highestBidderId === state.myPlayerId) SoundFX.outbid();
+          else SoundFX.bid();
           r.auction.currentBid = nextBid;
           r.auction.highestBidderId = b.id;
           r.auction.deadline = Date.now() + BID_DURATION_MS;
@@ -1461,6 +1612,7 @@
         }
 
         if (shouldEndRoundImmediately(r)) {
+          SoundFX.gavel();
           resolveCurrentAuctionRound(r);
         }
       });
@@ -1470,6 +1622,7 @@
     // 11. AVATAR MODAL & REWARD UNLOCKS
     // =========================================================================
     window.openAvatarModal = (avatarId) => {
+      SoundFX.tap();
       const av = AVATAR_CARDS.find(a => a.id === avatarId);
       if (!av) return;
       const unlocked = state.unlockedAvatars.includes(av.id);
@@ -1525,6 +1678,7 @@
 
     window.equipAvatar = (avatarId) => {
       if (!state.unlockedAvatars.includes(avatarId)) return;
+      SoundFX.tap();
       state.selectedAvatarId = avatarId;
       try { localStorage.setItem('bcbc_selected_avatar', avatarId); } catch (e) {}
       closeAvatarModal();
@@ -1580,9 +1734,17 @@
 
     function renderHomeScreen() {
       const unlockedCount = state.unlockedAvatars.length;
+      const muted = SoundFX.isMuted();
       return `
         <div class="flex-1 flex flex-col justify-between px-4 py-6 max-w-md mx-auto w-full">
-          <div class="text-center mt-1">
+          <div class="text-center mt-1 relative">
+            <button
+              onclick="toggleMuteSound()"
+              title="Toggle Sound Effects"
+              class="absolute right-0 top-0 w-9 h-9 rounded-full bg-slate-900 border border-slate-800 text-sm flex items-center justify-center hover:border-slate-600"
+            >
+              ${muted ? '🔇' : '🔊'}
+            </button>
             <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold tracking-wider uppercase mb-2">
               ⚽ Blind Football Transfer Auction
             </div>
@@ -1770,16 +1932,22 @@
       const me = room.players[state.myPlayerId] || Object.values(room.players)[0];
       const cfg = FORMAT_CONFIGS[room.format] || FORMAT_CONFIGS['5v5'];
       const isHost = room.hostId === state.myPlayerId;
+      const muted = SoundFX.isMuted();
 
       return `
-        <div class="flex-1 flex flex-col max-w-lg w-full mx-auto pb-20">
+        <div class="flex-1 flex flex-col max-w-lg w-full mx-auto pb-24">
           <div class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/90 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 font-display text-xs font-bold text-amber-400 tracking-wider">${room.code}</span>
-              <span class="text-[11px] font-bold text-slate-400">${cfg.label}</span>
+              <button
+                onclick="toggleMuteSound()"
+                class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-800 text-xs flex items-center justify-center"
+              >
+                ${muted ? '🔇' : '🔊'}
+              </button>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
               ${isHost && room.status === 'bidding' ? `
                 <button
                   onclick="togglePauseAuction()"
@@ -1807,29 +1975,32 @@
             ${state.activeTab === 'auction'
               ? renderAuctionTab()
               : state.activeTab === 'squad'
-                ? renderSquadTab()
+                ? renderSquadTab(false)
                 : renderManagersTab()
             }
           </div>
 
-          <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-3 py-2 px-2">
+          <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-3 py-2 px-2">
             <button
-              onclick="state.activeTab = 'auction'; render()"
-              class="flex flex-col items-center py-1 rounded-xl transition ${state.activeTab === 'auction' ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'}"
+              type="button"
+              onclick="switchGameTab('auction')"
+              class="flex flex-col items-center py-1.5 rounded-xl transition ${state.activeTab === 'auction' ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'}"
             >
               <span class="text-base">🔨</span>
               <span class="text-[11px] font-extrabold">Auction #${(room.currentIndex || 0) + 1}</span>
             </button>
             <button
-              onclick="state.activeTab = 'squad'; render()"
-              class="flex flex-col items-center py-1 rounded-xl transition ${state.activeTab === 'squad' ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'}"
+              type="button"
+              onclick="switchGameTab('squad')"
+              class="flex flex-col items-center py-1.5 rounded-xl transition ${state.activeTab === 'squad' ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'}"
             >
               <span class="text-base">⚽</span>
               <span class="text-[11px] font-extrabold">Squad (${(me.squad || []).length}/${cfg.totalSquad})</span>
             </button>
             <button
-              onclick="state.activeTab = 'managers'; render()"
-              class="flex flex-col items-center py-1 rounded-xl transition ${state.activeTab === 'managers' ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'}"
+              type="button"
+              onclick="switchGameTab('managers')"
+              class="flex flex-col items-center py-1.5 rounded-xl transition ${state.activeTab === 'managers' ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'}"
             >
               <span class="text-base">👥</span>
               <span class="text-[11px] font-extrabold">Managers</span>
@@ -1885,7 +2056,7 @@
       const bid05 = curBid === 0 ? 0.5 : Number((curBid + 0.5).toFixed(1));
       const bid1 = curBid === 0 ? 1.0 : Number((curBid + 1.0).toFixed(1));
       const bid5 = curBid === 0 ? 5.0 : Number((curBid + 5.0).toFixed(1));
-      const disabledAll = room.paused || iPassed || mySquadFull;
+      const disabledBid = room.paused || iPassed || mySquadFull || iAmHighest;
 
       return `
         <div class="space-y-3">
@@ -1989,32 +2160,36 @@
             <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-center text-xs font-bold text-slate-400">
               ⏭️ You passed on this player. Waiting for remaining bidders...
             </div>
+          ` : iAmHighest ? `
+            <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-center text-xs font-extrabold text-amber-300">
+              👑 You hold the highest bid (€${curBid.toFixed(1)}M)! You can bid again if someone outbids you.
+            </div>
           ` : `
             <div class="grid grid-cols-4 gap-2">
               <button
                 onclick="placeBid(0.5)"
-                ${disabledAll || bid05 > me.budget ? 'disabled' : ''}
+                ${disabledBid || bid05 > me.budget ? 'disabled' : ''}
                 class="py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase shadow-md transition"
               >
                 ${curBid === 0 ? '€0.5M' : '+€0.5M'}
               </button>
               <button
                 onclick="placeBid(1.0)"
-                ${disabledAll || bid1 > me.budget ? 'disabled' : ''}
+                ${disabledBid || bid1 > me.budget ? 'disabled' : ''}
                 class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black text-xs uppercase shadow-md transition"
               >
                 +€1M
               </button>
               <button
                 onclick="placeBid(5.0)"
-                ${disabledAll || bid5 > me.budget ? 'disabled' : ''}
+                ${disabledBid || bid5 > me.budget ? 'disabled' : ''}
                 class="py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase shadow-md transition"
               >
                 +€5M
               </button>
               <button
                 onclick="passCurrentPlayer()"
-                ${disabledAll || iAmHighest ? 'disabled' : ''}
+                ${room.paused || iPassed || mySquadFull || iAmHighest ? 'disabled' : ''}
                 class="py-3 rounded-2xl bg-rose-600/90 hover:bg-rose-500 disabled:opacity-35 text-white font-black text-xs uppercase shadow-md transition"
               >
                 Pass
@@ -2029,7 +2204,9 @@
       const room = state.room;
       const me = room.players[state.myPlayerId] || Object.values(room.players)[0];
       const cfg = FORMAT_CONFIGS[room.format] || FORMAT_CONFIGS['5v5'];
-      const slots = cfg.formations[me.formation] || Object.values(cfg.formations)[0];
+      const formationsMap = cfg.formations || FORMAT_CONFIGS['5v5'].formations;
+      const activeFormation = formationsMap[me.formation] ? me.formation : Object.keys(formationsMap)[0];
+      const slots = formationsMap[activeFormation];
       const lineup = me.lineup || {};
       const starterIds = new Set(Object.values(lineup).filter(Boolean));
       const benchItems = (me.squad || []).filter(item => !starterIds.has(item.playerId));
@@ -2043,8 +2220,8 @@
               ${isLockInView && me.lockedIn ? 'disabled' : ''}
               class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-extrabold text-emerald-400 outline-none"
             >
-              ${Object.keys(cfg.formations).map(fName => `
-                <option value="${fName}" ${me.formation === fName ? 'selected' : ''}>${fName}</option>
+              ${Object.keys(formationsMap).map(fName => `
+                <option value="${fName}" ${activeFormation === fName ? 'selected' : ''}>${fName}</option>
               `).join('')}
             </select>
           </div>
@@ -2070,6 +2247,7 @@
 
               return `
                 <button
+                  type="button"
                   onclick="handleSquadTap('${slotKey}')"
                   style="left: ${slot.x}%; top: ${slot.y}%;"
                   class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-20 group transition-transform active:scale-95"
@@ -2111,6 +2289,7 @@
                     const isSelected = state.selectedSwapSlot === bKey;
                     return `
                       <button
+                        type="button"
                         onclick="handleSquadTap('${bKey}')"
                         class="flex items-center justify-between p-2.5 rounded-xl border text-left transition ${isSelected ? 'bg-amber-400 text-slate-950 border-white' : 'bg-slate-950 border-slate-800 text-white hover:border-slate-600'}"
                       >
@@ -2138,14 +2317,15 @@
         <div class="space-y-2.5">
           ${players.map(p => {
             const expanded = state.expandedManagerId === p.id;
-            const isLeading = room.auction.highestBidderId === p.id;
-            const hasPassed = (room.auction.passedIds || []).includes(p.id);
+            const isLeading = room.auction?.highestBidderId === p.id;
+            const hasPassed = (room.auction?.passedIds || []).includes(p.id);
             const isFull = (p.squad || []).length >= cfg.totalSquad;
 
             return `
               <div class="bg-slate-900 border ${isLeading ? 'border-amber-400/70' : 'border-slate-800'} rounded-2xl overflow-hidden">
                 <button
-                  onclick="state.expandedManagerId = (state.expandedManagerId === '${p.id}' ? null : '${p.id}'); render()"
+                  type="button"
+                  onclick="SoundFX.tap(); state.expandedManagerId = (state.expandedManagerId === '${p.id}' ? null : '${p.id}'); render()"
                   class="w-full p-3.5 flex items-center justify-between text-left"
                 >
                   <div class="flex items-center gap-3">
@@ -2163,7 +2343,7 @@
                     </div>
                   </div>
                   <div class="text-right">
-                    <div class="font-display text-lg font-black text-emerald-400">€${p.budget.toFixed(1)}M</div>
+                    <div class="font-display text-lg font-black text-emerald-400">€${(p.budget || 0).toFixed(1)}M</div>
                     <div class="text-[10px] text-slate-500">${expanded ? '▲ Hide' : '▼ Roster'}</div>
                   </div>
                 </button>
@@ -2200,6 +2380,7 @@
 
           ${room.hostId === state.myPlayerId ? `
             <button
+              type="button"
               onclick="finishAuctionEarlyAndJudge()"
               class="w-full mt-3 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold uppercase tracking-wider text-amber-300"
             >
@@ -2245,6 +2426,7 @@
 
           <div class="mt-4 space-y-2">
             <button
+              type="button"
               onclick="toggleLockInSquad()"
               class="w-full py-4 rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg transition ${
                 me.lockedIn
@@ -2259,6 +2441,7 @@
 
             ${isHost && lockedCount < players.length ? `
               <button
+                type="button"
                 onclick="forceRevealWinner()"
                 class="w-full py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-bold text-slate-400 hover:text-white"
               >
@@ -2380,6 +2563,7 @@
           </div>
 
           <button
+            type="button"
             onclick="leaveRoom()"
             class="w-full mt-6 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg transition"
           >
