@@ -76,13 +76,9 @@
     <div id="avatar-modal-content" class="animate-slide-up" onclick="event.stopPropagation()"></div>
   </div>
 
-  <div id="slot-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-3" onclick="closeSlotModal(event)">
-    <div id="slot-modal-content" class="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-md max-h-[82vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up" onclick="event.stopPropagation()"></div>
-  </div>
-
   <script type="module">
     // =========================================================================
-    // 1. MULTIPLAYER & CORE CONSTANTS (NETLIFY BLOBS SYNC + ZERO-FLICKER)
+    // 1. MULTIPLAYER & CORE CONSTANTS (NETLIFY SYNC + ZERO-FLICKER)
     // =========================================================================
     let pollInterval = null;
     let lastRenderedHash = '';
@@ -538,7 +534,6 @@
       const sMid = shuffle(mids);
       const sFwd = shuffle(fwds);
 
-      // Interleave positions into balanced waves so every manager can build a realistic squad
       const waves = [];
       const maxLen = Math.max(sGk.length, sDef.length, sMid.length, sFwd.length);
       for (let i = 0; i < maxLen; i++) {
@@ -622,7 +617,7 @@
         toast.style.opacity = '0';
         toast.style.transition = 'opacity 0.25s ease';
         setTimeout(() => toast.remove(), 260);
-      }, 2800);
+      }, 3200);
     }
 
     function getRoomFingerprint(r) {
@@ -671,7 +666,6 @@
         }))
         .filter(x => x.meta);
 
-      // Sort highest true OVR first so best players get priority
       squadObjs.sort((a, b) => b.meta.ovr - a.meta.ovr);
 
       const newLineup = {};
@@ -722,7 +716,7 @@
         const pid = lineup[slot.id];
         const meta = pid ? MYSTERY_PLAYERS.find(m => m.id === pid) : null;
         if (!meta) {
-          starterEffSum += 50; // Empty slot penalty
+          starterEffSum += 50;
           starterDetails.push({ slot, meta: null, penalty: 0, effOvr: 50 });
         } else {
           const penalty = getPositionPenalty(meta, slot);
@@ -734,7 +728,6 @@
 
       const starterAvg = starterEffSum / slots.length;
 
-      // Bench depth bonus (up to +3.0)
       const benchItems = (player.squad || [])
         .filter(item => !starterIds.has(item.playerId))
         .map(item => MYSTERY_PLAYERS.find(m => m.id === item.playerId))
@@ -746,10 +739,6 @@
         benchBonus = Math.max(0, Math.min(3.0, Number(((avgBench - 75) * 0.15).toFixed(2))));
       }
 
-      // Chemistry Calculation across Starters:
-      // +1.25 per pair who played for the same club (teammate/club link)
-      // +0.45 per pair from the same league (non-rivals)
-      // -1.35 per pair from fierce rival clubs (e.g., Barca vs Real Madrid, Liverpool vs Man Utd)
       const activeStarters = starterDetails.filter(d => d.meta).map(d => d.meta);
       let chemScore = 0;
       const chemLinks = [];
@@ -804,8 +793,14 @@
         const res = await fetch(`${API_URL}?code=${encodeURIComponent(state.room.code)}&t=${Date.now()}`, {
           cache: 'no-store'
         });
-        if (!res.ok) return;
-        const fresh = await res.json();
+        let fresh = null;
+        if (res.ok) {
+          fresh = await res.json();
+        } else {
+          // Fallback to local state if instance cycled so updates are never lost
+          fresh = JSON.parse(JSON.stringify(state.room));
+        }
+
         mutatorFn(fresh);
         fresh.rev = (fresh.rev || 0) + 1;
         state.room = fresh;
@@ -825,7 +820,9 @@
     }
 
     window.createOnlineRoom = async () => {
-      const name = (state.playerName || '').trim() || 'Host Gaffer';
+      const nameInput = document.getElementById('input-manager-name');
+      const rawName = nameInput ? nameInput.value : state.playerName;
+      const name = (rawName || '').trim() || 'Host Gaffer';
       state.playerName = name;
       try { localStorage.setItem('bcbc_player_name', name); } catch (e) {}
 
@@ -862,22 +859,33 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(newRoom)
         });
-        if (!res.ok) throw new Error("Failed to create room");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Server status ${res.status}`);
+        }
         state.room = newRoom;
         subscribeToOnlineRoom(code);
         showToast(`Room ${code} created! Share code with friends.`, 'success');
       } catch (err) {
-        showToast("Could not create room. Check Netlify deployment.", "danger");
+        showToast(`Could not create room: ${err.message}`, "danger");
       }
     };
 
     window.joinOnlineRoom = async () => {
-      const cleaned = (state.joinInput || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      // Read directly from DOM input as well as state so autofill/mobile keyboards never miss characters
+      const codeInputEl = document.getElementById('input-room-code');
+      const rawVal = codeInputEl ? codeInputEl.value : state.joinInput;
+      const cleaned = (rawVal || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().trim();
+      state.joinInput = cleaned;
+
       if (cleaned.length !== 4) {
-        showToast("Enter a valid 4-character room code.", "warn");
+        showToast("Enter a 4-character room code (e.g. K9XP).", "warn");
         return;
       }
-      const name = (state.playerName || '').trim() || 'Manager';
+
+      const nameInput = document.getElementById('input-manager-name');
+      const rawName = nameInput ? nameInput.value : state.playerName;
+      const name = (rawName || '').trim() || 'Manager';
       state.playerName = name;
       try { localStorage.setItem('bcbc_player_name', name); } catch (e) {}
 
@@ -885,11 +893,13 @@
         const res = await fetch(`${API_URL}?code=${encodeURIComponent(cleaned)}&t=${Date.now()}`, {
           cache: 'no-store'
         });
+        const payload = await res.json().catch(() => ({}));
         if (!res.ok) {
-          showToast(`Room "${cleaned}" not found!`, "danger");
+          showToast(payload.error || `Room "${cleaned}" not found!`, "danger");
           return;
         }
-        const roomData = await res.json();
+
+        const roomData = payload;
         const playerList = Object.values(roomData.players || {});
         if (!roomData.players[state.myPlayerId] && playerList.length >= 4) {
           showToast("Room is already full (Max 4 players).", "danger");
@@ -916,7 +926,7 @@
         subscribeToOnlineRoom(cleaned);
         showToast(`Joined Room ${cleaned}!`, 'success');
       } catch (err) {
-        showToast("Failed to join room.", "danger");
+        showToast(`Failed to join room: ${err.message}`, "danger");
       }
     };
 
@@ -928,7 +938,6 @@
       lastRenderedHash = getRoomFingerprint(state.room);
       render();
 
-      // Zero-flicker background sync: only re-renders when room state hash changes
       pollInterval = setInterval(async () => {
         if (state.mode !== 'online' || !state.room.code || isSyncing || isFetchingPoll) return;
         isFetchingPoll = true;
@@ -952,7 +961,7 @@
         } finally {
           isFetchingPoll = false;
         }
-      }, 900);
+      }, 950);
 
       startGameLoop();
     }
@@ -966,7 +975,9 @@
 
     window.startSoloMode = () => {
       if (pollInterval) clearInterval(pollInterval);
-      const name = (state.playerName || '').trim() || 'Gaffer';
+      const nameInput = document.getElementById('input-manager-name');
+      const rawName = nameInput ? nameInput.value : state.playerName;
+      const name = (rawName || '').trim() || 'Gaffer';
       state.playerName = name;
       try { localStorage.setItem('bcbc_player_name', name); } catch (e) {}
 
@@ -1093,13 +1104,10 @@
       const passedSet = new Set(room.auction.passedIds || []);
       const highestId = room.auction.highestBidderId;
 
-      // Case A: Nobody has bid yet, and all eligible managers have passed -> unsold
       if (!highestId) {
         return eligible.every(p => passedSet.has(p.id));
       }
 
-      // Case B: One manager holds the bid, and every OTHER eligible manager has passed
-      // (e.g., in a 3-player room, 1 bids and 2 pass -> immediately awards player!)
       const otherEligible = eligible.filter(p => p.id !== highestId);
       return otherEligible.every(p => passedSet.has(p.id));
     }
@@ -1150,12 +1158,11 @@
       const nextIndex = (room.currentIndex || 0) + 1;
 
       if (allSquadsFull || allBroke || nextIndex >= room.deck.length) {
-        // Transition to Final Lineup Lock-In Phase!
         room.status = 'lockin';
         room.reveal = null;
         allPlayers.forEach(p => {
           autoOptimizeLineup(p, room.format);
-          p.lockedIn = !!p.isBot; // AI bots lock in automatically
+          p.lockedIn = !!p.isBot;
         });
         return;
       }
@@ -1360,7 +1367,6 @@
         const room = state.room;
         if (!room || room.status === 'lobby' || room.status === 'judging') return;
 
-        // Smoothly update ONLY the progress bar width & urgency label directly in DOM (no full re-render!)
         if (room.status === 'bidding') {
           const now = Date.now();
           const remaining = room.paused
@@ -1391,7 +1397,6 @@
             }
           }
 
-          // Host handles timer expiry
           if (!room.paused && remaining <= 0 && room.hostId === state.myPlayerId) {
             syncRoomState((r) => {
               if (r.status === 'bidding' && !r.paused && Date.now() >= (r.auction.deadline || 0)) {
@@ -1401,7 +1406,6 @@
             return;
           }
 
-          // Solo Mode AI Bot Bidding Logic
           if (state.mode === 'solo' && !room.paused && now - lastBotActionAt > 1600) {
             runSoloBotLogic(room, now);
           }
@@ -1435,7 +1439,6 @@
       const bot = bots[Math.floor(Math.random() * bots.length)];
       lastBotActionAt = now;
 
-      // Bot valuation based on visible stats + slight randomness
       const statScore = meta.goals * 0.45 + meta.assists * 0.35 + (meta.cleanSheets || 0) * 0.65;
       const maxWilling = Math.min(bot.budget, Math.max(3.5, Math.min(34, statScore * 0.65 + (Math.random() * 8))));
       const curBid = room.auction.currentBid || 0;
@@ -1550,7 +1553,6 @@
       const app = document.getElementById('app');
       if (!app) return;
 
-      // Preserve active text input focus & cursor position across renders
       const activeEl = document.activeElement;
       const activeId = activeEl && (activeEl.id === 'input-manager-name' || activeEl.id === 'input-room-code') ? activeEl.id : null;
       const selStart = activeId ? activeEl.selectionStart : null;
@@ -1662,6 +1664,7 @@
                   maxlength="4"
                   value="${escapeHtml(state.joinInput)}"
                   oninput="state.joinInput = this.value.toUpperCase()"
+                  onchange="state.joinInput = this.value.toUpperCase()"
                   placeholder="CODE"
                   class="w-full bg-transparent px-2.5 text-center font-display text-base font-bold uppercase tracking-widest text-white outline-none"
                 />
@@ -1770,7 +1773,6 @@
 
       return `
         <div class="flex-1 flex flex-col max-w-lg w-full mx-auto pb-20">
-          <!-- Fixed Top Bar -->
           <div class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/90 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 font-display text-xs font-bold text-amber-400 tracking-wider">${room.code}</span>
@@ -1810,7 +1812,6 @@
             }
           </div>
 
-          <!-- Fixed Bottom 3-Tab Nav -->
           <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-3 py-2 px-2">
             <button
               onclick="state.activeTab = 'auction'; render()"
@@ -1845,7 +1846,6 @@
       const playerId = room.deck[room.currentIndex];
       const meta = MYSTERY_PLAYERS.find(m => m.id === playerId) || MYSTERY_PLAYERS[0];
 
-      // Inter-player 5-second reveal card
       if (room.status === 'revealing' && room.reveal) {
         const revMeta = MYSTERY_PLAYERS.find(m => m.id === room.reveal.playerId) || meta;
         const won = !!room.reveal.winnerId;
@@ -1889,7 +1889,6 @@
 
       return `
         <div class="space-y-3">
-          <!-- 30s Bar-Only Urgency Timer (No Numeric Seconds) -->
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
             <div class="flex items-center justify-between mb-1.5">
               <span id="auction-timer-label" class="text-[11px] font-extrabold tracking-widest uppercase ${room.paused ? 'text-sky-400' : 'text-emerald-400'}">
@@ -1904,7 +1903,6 @@
             </div>
           </div>
 
-          <!-- Mystery Footballer Card -->
           <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border border-slate-700/80 rounded-3xl p-4 shadow-xl relative overflow-hidden">
             <div class="flex items-center justify-between">
               <div>
@@ -1940,7 +1938,6 @@
               </div>
             </div>
 
-            <!-- Season Stats -->
             <div class="grid ${meta.cleanSheets !== null ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mt-2.5">
               <div class="bg-emerald-950/40 border border-emerald-500/20 rounded-xl py-2 px-3 text-center">
                 <div class="font-display text-xl font-black text-white">${meta.goals}</div>
@@ -1958,7 +1955,6 @@
               ` : ''}
             </div>
 
-            <!-- 3 Scouting Clues -->
             <div class="mt-3 bg-slate-950/90 border border-slate-800 rounded-2xl p-3">
               <div class="text-[10px] font-black uppercase tracking-wider text-amber-400 mb-1.5">🕵️ Scouting Clues</div>
               <ul class="space-y-1 text-xs text-slate-300">
@@ -1967,7 +1963,6 @@
             </div>
           </div>
 
-          <!-- Current Highest Bid Banner -->
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
             <div>
               <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Highest Bid</div>
@@ -1986,7 +1981,6 @@
             </div>
           </div>
 
-          <!-- Bidding Controls -->
           ${mySquadFull ? `
             <div class="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-center text-xs font-extrabold text-emerald-300">
               ✅ Your squad is complete! Waiting for other managers to finish drafting.
@@ -2061,9 +2055,7 @@
               : 'Tap any starter or bench player to swap positions'}
           </div>
 
-          <!-- Green Football Pitch -->
           <div class="pitch-surface relative w-full h-[390px] rounded-3xl border-2 border-emerald-400/30 overflow-hidden">
-            <!-- Pitch Markings -->
             <div class="absolute inset-x-6 top-1/2 h-px bg-white/20"></div>
             <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full border border-white/20"></div>
             <div class="absolute left-1/2 top-0 -translate-x-1/2 w-36 h-14 border-b border-x border-white/20"></div>
@@ -2105,7 +2097,6 @@
             }).join('')}
           </div>
 
-          <!-- Bench Section -->
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
             <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
               Substitutes Bench (${benchItems.length}/${cfg.bench})
@@ -2241,7 +2232,6 @@
             </p>
           </div>
 
-          <!-- Manager Lock-In Status Pills -->
           <div class="flex flex-wrap justify-center gap-1.5 mb-3">
             ${players.map(p => `
               <div class="px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 ${p.lockedIn ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">
@@ -2338,7 +2328,6 @@
                     </div>
                   </div>
 
-                  <!-- Score Breakdown Pills -->
                   <div class="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
                     <div class="bg-slate-950 rounded-xl p-2 border border-slate-800">
                       <div class="font-black text-white">${ev.starterAvg}</div>
@@ -2356,7 +2345,6 @@
                     </div>
                   </div>
 
-                  <!-- Chemistry Links Summary -->
                   ${ev.chemLinks.length > 0 ? `
                     <div class="mt-2.5 flex flex-wrap gap-1.5">
                       ${ev.chemLinks.slice(0, 6).map(link => `
@@ -2373,7 +2361,6 @@
                     </div>
                   ` : ''}
 
-                  <!-- Revealed Starters OVR Grid -->
                   <div class="mt-3 pt-2.5 border-t border-slate-800/80 grid grid-cols-2 gap-1.5">
                     ${ev.starterDetails.map(d => `
                       <div class="flex items-center justify-between bg-slate-950/90 px-2.5 py-1.5 rounded-xl text-[11px]">
