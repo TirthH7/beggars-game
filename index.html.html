@@ -1,0 +1,3322 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Beggars Can Be Choosers — Blind Football Auction</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-display {
+      font-family: 'Oswald', sans-serif;
+    }
+    .pitch-surface {
+      background: 
+        repeating-linear-gradient(
+          0deg,
+          rgba(16, 185, 129, 0.14) 0px,
+          rgba(16, 185, 129, 0.14) 36px,
+          rgba(5, 150, 105, 0.22) 36px,
+          rgba(5, 150, 105, 0.22) 72px
+        ),
+        radial-gradient(circle at 50% 50%, #065f46 0%, #022c22 100%);
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.65);
+    }
+    .fut-card-gold {
+      background: linear-gradient(135deg, #fde68a 0%, #d97706 45%, #78350f 100%);
+      box-shadow: 0 12px 32px -4px rgba(245, 158, 11, 0.45);
+    }
+    .fut-card-silver {
+      background: linear-gradient(135deg, #e2e8f0 0%, #94a3b8 50%, #334155 100%);
+      box-shadow: 0 12px 32px -4px rgba(148, 163, 184, 0.35);
+    }
+    .fut-card-icon {
+      background: linear-gradient(135deg, #fef3c7 0%, #f59e0b 35%, #1e293b 100%);
+      box-shadow: 0 12px 36px -4px rgba(251, 191, 36, 0.55);
+    }
+    @keyframes pulseUrgent {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .animate-urgent {
+      animation: pulseUrgent 0.6s infinite ease-in-out;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Hide Netlify floating preview badge if injected */
+    [data-netlify-deploy-id], #netlify-identity-widget, iframe[src*="netlify"] {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
+
+  <!-- Toast / Non-blocking Alert Banner -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Main App Root -->
+  <div id="app" class="flex-1 flex flex-col max-w-lg w-full mx-auto relative"></div>
+
+  <!-- Avatar FIFA Card Modal -->
+  <div id="avatar-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4" onclick="closeAvatarModal(event)">
+    <div id="avatar-modal-content" class="animate-slide-up" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- Player Slot Picker Modal (Squad Tab) -->
+  <div id="slot-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-3" onclick="closeSlotModal(event)">
+    <div id="slot-modal-content" class="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-md max-h-[82vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. NETLIFY BUILT-IN MULTIPLAYER & CORE CONFIG
+    // =========================================================================
+    let pollInterval = null;
+    let lastRenderedHash = '';
+    const API_URL = "/.netlify/functions/room";
+    const BID_DURATION_MS = 20000;
+
+    function getOrCreatePlayerId() {
+      try {
+        let id = localStorage.getItem('bcbc_player_id');
+        if (!id) {
+          id = 'mgr_' + Math.random().toString(36).substring(2, 10);
+          localStorage.setItem('bcbc_player_id', id);
+        }
+        return id;
+      } catch (e) {
+        return 'mgr_' + Math.random().toString(36).substring(2, 10);
+      }
+    }
+
+    function loadUnlockedAvatars() {
+      try {
+        const raw = localStorage.getItem('bcbc_unlocked_avatars');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return ['bendtner', 'akinfenwa', 'philjones', 'karius', 'maguire'];
+    }
+
+    function saveUnlockedAvatars(ids) {
+      try { localStorage.setItem('bcbc_unlocked_avatars', JSON.stringify(ids)); } catch (e) {}
+    }
+
+    function loadSavedName() {
+      try { return localStorage.getItem('bcbc_player_name') || ''; } catch (e) { return ''; }
+    }
+
+    // =========================================================================
+    // 2. CARICATURE AVATARS (STARTERS 70-75 OVR + UNLOCKABLE LEGENDS)
+    // =========================================================================
+    const AVATARS = [
+      {
+        id: 'bendtner', name: 'Lord Bendtner', subtitle: 'Cult Hero Striker',
+        ovr: 74, pos: 'ST', tier: 'silver', starter: true,
+        skin: '#f1c27d', hair: '#b45309', jersey: '#dc2626', accent: '#ffffff', headband: true,
+        stats: { PAC: 72, SHO: 76, PAS: 68, DRI: 73, DEF: 34, PHY: 79 }
+      },
+      {
+        id: 'akinfenwa', name: 'The Beast', subtitle: '99 Strength Tank',
+        ovr: 73, pos: 'ST', tier: 'silver', starter: true,
+        skin: '#5c3824', hair: '#111827', jersey: '#1d4ed8', accent: '#93c5fd', beard: true,
+        stats: { PAC: 54, SHO: 74, PAS: 62, DRI: 64, DEF: 38, PHY: 98 }
+      },
+      {
+        id: 'philjones', name: 'Gurning Phil', subtitle: 'Diving Header Merchant',
+        ovr: 75, pos: 'CB', tier: 'silver', starter: true,
+        skin: '#f5d0a9', hair: '#451a03', jersey: '#b91c1c', accent: '#000000',
+        stats: { PAC: 66, SHO: 48, PAS: 63, DRI: 61, DEF: 77, PHY: 81 }
+      },
+      {
+        id: 'karius', name: 'Loris K.', subtitle: 'Unpredictable Keeper',
+        ovr: 74, pos: 'GK', tier: 'silver', starter: true,
+        skin: '#f3c69f', hair: '#d97706', jersey: '#10b981', accent: '#064e3b', manbun: true,
+        stats: { PAC: 75, SHO: 72, PAS: 74, DRI: 76, DEF: 45, PHY: 73 }
+      },
+      {
+        id: 'maguire', name: 'Slabhead', subtitle: 'No-Look Defender',
+        ovr: 75, pos: 'CB', tier: 'silver', starter: true,
+        skin: '#f5cfa0', hair: '#292524', jersey: '#dc2626', accent: '#ffffff',
+        stats: { PAC: 52, SHO: 58, PAS: 68, DRI: 62, DEF: 77, PHY: 85 }
+      },
+      {
+        id: 'antony', name: 'Spin Master', subtitle: '720° Touchline Tornado',
+        ovr: 82, pos: 'RW', tier: 'gold', starter: false,
+        skin: '#c68642', hair: '#fde047', jersey: '#dc2626', accent: '#facc15',
+        stats: { PAC: 86, SHO: 76, PAS: 78, DRI: 88, DEF: 42, PHY: 68 }
+      },
+      {
+        id: 'balotelli', name: 'Super Mario', subtitle: 'Why Always Me?',
+        ovr: 86, pos: 'ST', tier: 'gold', starter: false,
+        skin: '#4a2c18', hair: '#111827', jersey: '#0284c7', accent: '#ffffff', mohawk: true,
+        stats: { PAC: 84, SHO: 89, PAS: 75, DRI: 84, DEF: 35, PHY: 88 }
+      },
+      {
+        id: 'pirlo_av', name: 'Maestro Pirlo', subtitle: 'No Sweat Just Vibes',
+        ovr: 92, pos: 'CM', tier: 'icon', starter: false,
+        skin: '#e0ac69', hair: '#1c1917', jersey: '#111827', accent: '#ffffff', beard: true, longhair: true,
+        stats: { PAC: 68, SHO: 84, PAS: 96, DRI: 91, DEF: 74, PHY: 72 }
+      },
+      {
+        id: 'dinho_av', name: 'Joga Dinho', subtitle: 'Smile & Elastico',
+        ovr: 95, pos: 'LW', tier: 'icon', starter: false,
+        skin: '#8d5524', hair: '#111827', jersey: '#1d4ed8', accent: '#991b1b', headband: true, longhair: true,
+        stats: { PAC: 93, SHO: 91, PAS: 94, DRI: 98, DEF: 38, PHY: 80 }
+      },
+      {
+        id: 'r9_av', name: 'Il Fenomeno', subtitle: '1998 Triangle Haircut',
+        ovr: 96, pos: 'ST', tier: 'icon', starter: false,
+        skin: '#8d5524', hair: '#111827', jersey: '#eab308', accent: '#16a34a',
+        stats: { PAC: 97, SHO: 96, PAS: 84, DRI: 97, DEF: 32, PHY: 86 }
+      }
+    ];
+
+    function renderCaricatureSVG(av, sizeClass = 'w-14 h-14') {
+      return `
+        <svg viewBox="0 0 100 100" class="${sizeClass} rounded-full overflow-visible drop-shadow-md">
+          <circle cx="50" cy="50" r="46" fill="#1e293b" stroke="rgba(255,255,255,0.2)" stroke-width="3"/>
+          <path d="M18 92 C22 72, 78 72, 82 92 Z" fill="${av.jersey}" />
+          <path d="M36 74 L50 86 L64 74" fill="none" stroke="${av.accent}" stroke-width="4" stroke-linecap="round"/>
+          <rect x="42" y="60" width="16" height="16" rx="6" fill="${av.skin}" />
+          ${av.longhair ? `<path d="M24 38 Q20 72 30 78 L70 78 Q80 72 76 38 Z" fill="${av.hair}" />` : ''}
+          <rect x="28" y="22" width="44" height="46" rx="20" fill="${av.skin}" />
+          ${av.mohawk
+            ? `<rect x="44" y="8" width="12" height="18" rx="5" fill="${av.hair}" />`
+            : `<path d="M28 36 C28 16, 72 16, 72 36 C66 26, 34 26, 28 36 Z" fill="${av.hair}" />`
+          }
+          ${av.headband ? `<rect x="27" y="27" width="46" height="6" rx="3" fill="${av.accent}" />` : ''}
+          <circle cx="40" cy="43" r="4" fill="#ffffff" />
+          <circle cx="60" cy="43" r="4" fill="#ffffff" />
+          <circle cx="41" cy="43" r="2" fill="#0f172a" />
+          <circle cx="61" cy="43" r="2" fill="#0f172a" />
+          <path d="M35 37 L44 39" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M65 37 L56 39" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+          ${av.beard ? `<path d="M30 48 Q50 74 70 48 Q64 66 50 66 Q36 66 30 48 Z" fill="${av.hair}" opacity="0.85"/>` : ''}
+          <path d="M41 55 Q50 62 59 55" fill="none" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // 3. FORMATS, PRESET FORMATIONS & EA FC POSITION PENALTY ENGINE
+    // =========================================================================
+    const FORMAT_CONFIGS = {
+      '5v5': {
+        label: '5-a-Side',
+        starters: 5,
+        bench: 2,
+        total: 7,
+        formations: {
+          '1-2-1-1 (Diamond)': [
+            { id: 'gk', label: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'def1', label: 'CB', x: 30, y: 66, compat: ['CB', 'LB', 'RB', 'CDM'] },
+            { id: 'def2', label: 'CB', x: 70, y: 66, compat: ['CB', 'RB', 'LB', 'CDM'] },
+            { id: 'mid', label: 'CM', x: 50, y: 44, compat: ['CM', 'CAM', 'CDM', 'LM', 'RM'] },
+            { id: 'fwd', label: 'ST', x: 50, y: 20, compat: ['ST', 'CF', 'LW', 'RW', 'CAM'] }
+          ],
+          '1-1-2-1 (Attack)': [
+            { id: 'gk', label: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'def', label: 'CB', x: 50, y: 68, compat: ['CB', 'CDM', 'LB', 'RB'] },
+            { id: 'lw', label: 'LW', x: 24, y: 44, compat: ['LW', 'LM', 'CM', 'CAM', 'ST'] },
+            { id: 'rw', label: 'RW', x: 76, y: 44, compat: ['RW', 'RM', 'CM', 'CAM', 'ST'] },
+            { id: 'st', label: 'ST', x: 50, y: 20, compat: ['ST', 'CF', 'CAM', 'LW', 'RW'] }
+          ],
+          '1-2-2 (Box)': [
+            { id: 'gk', label: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'lb', label: 'LB', x: 28, y: 64, compat: ['LB', 'LWB', 'CB', 'LM', 'CDM'] },
+            { id: 'rb', label: 'RB', x: 72, y: 64, compat: ['RB', 'RWB', 'CB', 'RM', 'CDM'] },
+            { id: 'ls', label: 'ST', x: 32, y: 26, compat: ['ST', 'CF', 'LW', 'CAM', 'CM'] },
+            { id: 'rs', label: 'ST', x: 68, y: 26, compat: ['ST', 'CF', 'RW', 'CAM', 'CM'] }
+          ]
+        }
+      },
+      '7v7': {
+        label: '7-a-Side',
+        starters: 7,
+        bench: 3,
+        total: 10,
+        formations: {
+          '1-2-3-1': [
+            { id: 'gk', label: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'cb1', label: 'CB', x: 32, y: 68, compat: ['CB', 'LB', 'CDM'] },
+            { id: 'cb2', label: 'CB', x: 68, y: 68, compat: ['CB', 'RB', 'CDM'] },
+            { id: 'lm', label: 'LM', x: 20, y: 44, compat: ['LM', 'LW', 'LB', 'CM'] },
+            { id: 'cm', label: 'CM', x: 50, y: 46, compat: ['CM', 'CDM', 'CAM'] },
+            { id: 'rm', label: 'RM', x: 80, y: 44, compat: ['RM', 'RW', 'RB', 'CM'] },
+            { id: 'st', label: 'ST', x: 50, y: 20, compat: ['ST', 'CF', 'LW', 'RW', 'CAM'] }
+          ],
+          '1-3-2-1 (Tree)': [
+            { id: 'gk', label: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'lb', label: 'LB', x: 22, y: 68, compat: ['LB', 'LWB', 'CB', 'LM'] },
+            { id: 'cb', label: 'CB', x: 50, y: 70, compat: ['CB', 'CDM'] },
+            { id: 'rb', label: 'RB', x: 78, y: 68, compat: ['RB', 'RWB', 'CB', 'RM'] },
+            { id: 'cm1', label: 'CM', x: 34, y: 44, compat: ['CM', 'CAM', 'CDM', 'LM'] },
+            { id: 'cm2', label: 'CM', x: 66, y: 44, compat: ['CM', 'CAM', 'CDM', 'RM'] },
+            { id: 'st', label: 'ST', x: 50, y: 20, compat: ['ST', 'CF', 'CAM', 'LW', 'RW'] }
+          ],
+          '1-2-2-2': [
+            { id: 'gk', label: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'cb1', label: 'CB', x: 32, y: 68, compat: ['CB', 'LB', 'CDM'] },
+            { id: 'cb2', label: 'CB', x: 68, y: 68, compat: ['CB', 'RB', 'CDM'] },
+            { id: 'cm1', label: 'CM', x: 32, y: 45, compat: ['CM', 'CDM', 'CAM', 'LM'] },
+            { id: 'cm2', label: 'CM', x: 68, y: 45, compat: ['CM', 'CDM', 'CAM', 'RM'] },
+            { id: 'st1', label: 'ST', x: 34, y: 20, compat: ['ST', 'CF', 'LW', 'CAM'] },
+            { id: 'st2', label: 'ST', x: 66, y: 20, compat: ['ST', 'CF', 'RW', 'CAM'] }
+          ],
+          '1-3-1-2': [
+            { id: 'gk', label: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'lb', label: 'LB', x: 22, y: 68, compat: ['LB', 'LWB', 'CB'] },
+            { id: 'cb', label: 'CB', x: 50, y: 70, compat: ['CB', 'CDM'] },
+            { id: 'rb', label: 'RB', x: 78, y: 68, compat: ['RB', 'RWB', 'CB'] },
+            { id: 'cam', label: 'CAM', x: 50, y: 44, compat: ['CAM', 'CM', 'CF'] },
+            { id: 'st1', label: 'ST', x: 34, y: 20, compat: ['ST', 'CF', 'LW'] },
+            { id: 'st2', label: 'ST', x: 66, y: 20, compat: ['ST', 'CF', 'RW'] }
+          ],
+          '1-1-3-2': [
+            { id: 'gk', label: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'cb', label: 'CB', x: 50, y: 70, compat: ['CB', 'CDM'] },
+            { id: 'lm', label: 'LM', x: 20, y: 46, compat: ['LM', 'LW', 'LB', 'CM'] },
+            { id: 'cdm', label: 'CDM', x: 50, y: 50, compat: ['CDM', 'CM', 'CB'] },
+            { id: 'rm', label: 'RM', x: 80, y: 46, compat: ['RM', 'RW', 'RB', 'CM'] },
+            { id: 'st1', label: 'ST', x: 34, y: 20, compat: ['ST', 'CF', 'LW'] },
+            { id: 'st2', label: 'ST', x: 66, y: 20, compat: ['ST', 'CF', 'RW'] }
+          ]
+        }
+      },
+      '11v11': {
+        label: '11-a-Side',
+        starters: 11,
+        bench: 5,
+        total: 16,
+        formations: {
+          '4-3-3 Holding': [
+            { id: 'gk', label: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'lb', label: 'LB', x: 16, y: 72, compat: ['LB', 'LWB', 'CB'] },
+            { id: 'cb1', label: 'CB', x: 38, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'cb2', label: 'CB', x: 62, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'rb', label: 'RB', x: 84, y: 72, compat: ['RB', 'RWB', 'CB'] },
+            { id: 'cdm', label: 'CDM', x: 50, y: 55, compat: ['CDM', 'CM', 'CB'] },
+            { id: 'cm1', label: 'CM', x: 30, y: 43, compat: ['CM', 'CAM', 'CDM', 'LM'] },
+            { id: 'cm2', label: 'CM', x: 70, y: 43, compat: ['CM', 'CAM', 'CDM', 'RM'] },
+            { id: 'lw', label: 'LW', x: 18, y: 22, compat: ['LW', 'LM', 'ST', 'CF'] },
+            { id: 'st', label: 'ST', x: 50, y: 17, compat: ['ST', 'CF', 'LW', 'RW'] },
+            { id: 'rw', label: 'RW', x: 82, y: 22, compat: ['RW', 'RM', 'ST', 'CF'] }
+          ],
+          '4-2-3-1': [
+            { id: 'gk', label: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'lb', label: 'LB', x: 16, y: 72, compat: ['LB', 'LWB', 'CB'] },
+            { id: 'cb1', label: 'CB', x: 38, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'cb2', label: 'CB', x: 62, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'rb', label: 'RB', x: 84, y: 72, compat: ['RB', 'RWB', 'CB'] },
+            { id: 'cdm1', label: 'CDM', x: 36, y: 54, compat: ['CDM', 'CM', 'CB'] },
+            { id: 'cdm2', label: 'CDM', x: 64, y: 54, compat: ['CDM', 'CM', 'CB'] },
+            { id: 'lam', label: 'LW', x: 20, y: 34, compat: ['LW', 'LM', 'CAM', 'CF'] },
+            { id: 'cam', label: 'CAM', x: 50, y: 36, compat: ['CAM', 'CM', 'CF', 'ST'] },
+            { id: 'ram', label: 'RW', x: 80, y: 34, compat: ['RW', 'RM', 'CAM', 'CF'] },
+            { id: 'st', label: 'ST', x: 50, y: 16, compat: ['ST', 'CF'] }
+          ],
+          '4-4-2 Flat': [
+            { id: 'gk', label: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'lb', label: 'LB', x: 16, y: 72, compat: ['LB', 'LWB', 'CB'] },
+            { id: 'cb1', label: 'CB', x: 38, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'cb2', label: 'CB', x: 62, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'rb', label: 'RB', x: 84, y: 72, compat: ['RB', 'RWB', 'CB'] },
+            { id: 'lm', label: 'LM', x: 16, y: 45, compat: ['LM', 'LW', 'LB', 'CM'] },
+            { id: 'cm1', label: 'CM', x: 38, y: 47, compat: ['CM', 'CDM', 'CAM'] },
+            { id: 'cm2', label: 'CM', x: 62, y: 47, compat: ['CM', 'CDM', 'CAM'] },
+            { id: 'rm', label: 'RM', x: 84, y: 45, compat: ['RM', 'RW', 'RB', 'CM'] },
+            { id: 'st1', label: 'ST', x: 36, y: 19, compat: ['ST', 'CF', 'LW'] },
+            { id: 'st2', label: 'ST', x: 64, y: 19, compat: ['ST', 'CF', 'RW'] }
+          ],
+          '4-1-2-1-2 (Diamond)': [
+            { id: 'gk', label: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'lb', label: 'LB', x: 16, y: 72, compat: ['LB', 'LWB', 'CB'] },
+            { id: 'cb1', label: 'CB', x: 38, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'cb2', label: 'CB', x: 62, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'rb', label: 'RB', x: 84, y: 72, compat: ['RB', 'RWB', 'CB'] },
+            { id: 'cdm', label: 'CDM', x: 50, y: 58, compat: ['CDM', 'CM', 'CB'] },
+            { id: 'cm1', label: 'CM', x: 28, y: 45, compat: ['CM', 'LM', 'CDM', 'CAM'] },
+            { id: 'cm2', label: 'CM', x: 72, y: 45, compat: ['CM', 'RM', 'CDM', 'CAM'] },
+            { id: 'cam', label: 'CAM', x: 50, y: 32, compat: ['CAM', 'CM', 'CF'] },
+            { id: 'st1', label: 'ST', x: 36, y: 17, compat: ['ST', 'CF', 'LW'] },
+            { id: 'st2', label: 'ST', x: 64, y: 17, compat: ['ST', 'CF', 'RW'] }
+          ],
+          '3-5-2': [
+            { id: 'gk', label: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'cb1', label: 'CB', x: 26, y: 73, compat: ['CB', 'LB', 'CDM'] },
+            { id: 'cb2', label: 'CB', x: 50, y: 75, compat: ['CB', 'CDM'] },
+            { id: 'cb3', label: 'CB', x: 74, y: 73, compat: ['CB', 'RB', 'CDM'] },
+            { id: 'lm', label: 'LM', x: 14, y: 46, compat: ['LM', 'LWB', 'LW', 'LB'] },
+            { id: 'cdm1', label: 'CDM', x: 36, y: 53, compat: ['CDM', 'CM'] },
+            { id: 'cdm2', label: 'CDM', x: 64, y: 53, compat: ['CDM', 'CM'] },
+            { id: 'rm', label: 'RM', x: 86, y: 46, compat: ['RM', 'RWB', 'RW', 'RB'] },
+            { id: 'cam', label: 'CAM', x: 50, y: 35, compat: ['CAM', 'CM', 'CF'] },
+            { id: 'st1', label: 'ST', x: 36, y: 18, compat: ['ST', 'CF', 'LW'] },
+            { id: 'st2', label: 'ST', x: 64, y: 18, compat: ['ST', 'CF', 'RW'] }
+          ],
+          '3-4-3': [
+            { id: 'gk', label: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'cb1', label: 'CB', x: 26, y: 73, compat: ['CB', 'LB'] },
+            { id: 'cb2', label: 'CB', x: 50, y: 75, compat: ['CB', 'CDM'] },
+            { id: 'cb3', label: 'CB', x: 74, y: 73, compat: ['CB', 'RB'] },
+            { id: 'lm', label: 'LM', x: 16, y: 47, compat: ['LM', 'LWB', 'LW', 'LB'] },
+            { id: 'cm1', label: 'CM', x: 38, y: 49, compat: ['CM', 'CDM', 'CAM'] },
+            { id: 'cm2', label: 'CM', x: 62, y: 49, compat: ['CM', 'CDM', 'CAM'] },
+            { id: 'rm', label: 'RM', x: 84, y: 47, compat: ['RM', 'RWB', 'RW', 'RB'] },
+            { id: 'lw', label: 'LW', x: 20, y: 22, compat: ['LW', 'LM', 'CF', 'ST'] },
+            { id: 'st', label: 'ST', x: 50, y: 17, compat: ['ST', 'CF'] },
+            { id: 'rw', label: 'RW', x: 80, y: 22, compat: ['RW', 'RM', 'CF', 'ST'] }
+          ],
+          '5-3-2': [
+            { id: 'gk', label: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'lwb', label: 'LB', x: 14, y: 66, compat: ['LB', 'LWB', 'LM'] },
+            { id: 'cb1', label: 'CB', x: 32, y: 74, compat: ['CB', 'LB'] },
+            { id: 'cb2', label: 'CB', x: 50, y: 76, compat: ['CB', 'CDM'] },
+            { id: 'cb3', label: 'CB', x: 68, y: 74, compat: ['CB', 'RB'] },
+            { id: 'rwb', label: 'RB', x: 86, y: 66, compat: ['RB', 'RWB', 'RM'] },
+            { id: 'cm1', label: 'CM', x: 28, y: 46, compat: ['CM', 'CDM', 'CAM'] },
+            { id: 'cm2', label: 'CM', x: 50, y: 50, compat: ['CDM', 'CM', 'CAM'] },
+            { id: 'cm3', label: 'CM', x: 72, y: 46, compat: ['CM', 'CDM', 'CAM'] },
+            { id: 'st1', label: 'ST', x: 36, y: 20, compat: ['ST', 'CF', 'LW'] },
+            { id: 'st2', label: 'ST', x: 64, y: 20, compat: ['ST', 'CF', 'RW'] }
+          ],
+          '4-3-2-1 (Christmas Tree)': [
+            { id: 'gk', label: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'lb', label: 'LB', x: 16, y: 72, compat: ['LB', 'LWB', 'CB'] },
+            { id: 'cb1', label: 'CB', x: 38, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'cb2', label: 'CB', x: 62, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'rb', label: 'RB', x: 84, y: 72, compat: ['RB', 'RWB', 'CB'] },
+            { id: 'cm1', label: 'CM', x: 26, y: 50, compat: ['CM', 'CDM', 'LM'] },
+            { id: 'cdm', label: 'CDM', x: 50, y: 53, compat: ['CDM', 'CM', 'CB'] },
+            { id: 'cm2', label: 'CM', x: 74, y: 50, compat: ['CM', 'CDM', 'RM'] },
+            { id: 'cam1', label: 'CAM', x: 34, y: 33, compat: ['CAM', 'LW', 'CF', 'CM'] },
+            { id: 'cam2', label: 'CAM', x: 66, y: 33, compat: ['CAM', 'RW', 'CF', 'CM'] },
+            { id: 'st', label: 'ST', x: 50, y: 16, compat: ['ST', 'CF'] }
+          ]
+        }
+      }
+    };
+
+    function getPosLine(pos) {
+      if (pos === 'GK') return 'GK';
+      if (['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(pos)) return 'DEF';
+      if (['CDM', 'CM', 'CAM', 'LM', 'RM'].includes(pos)) return 'MID';
+      return 'FWD';
+    }
+
+    function calculatePositionPenalty(player, slot) {
+      if (!player || !slot) return { penalty: 0, status: 'natural', note: 'Natural' };
+      const pPos = player.pos;
+      const alt = player.altPos || [];
+      const sLabel = slot.label;
+
+      if (pPos === sLabel) {
+        return { penalty: 0, status: 'natural', note: 'Natural (0)' };
+      }
+      if ((pPos === 'GK') !== (sLabel === 'GK')) {
+        return { penalty: -25, status: 'severe', note: 'Wrong Role (-25)' };
+      }
+      if (alt.includes(sLabel)) {
+        return { penalty: -2, status: 'secondary', note: 'Alt Pos (-2)' };
+      }
+      if (slot.compat && slot.compat.includes(pPos)) {
+        return { penalty: -4, status: 'minor', note: 'Compatible (-4)' };
+      }
+
+      const pLine = getPosLine(pPos);
+      const sLine = getPosLine(sLabel);
+      if (pLine === sLine) {
+        return { penalty: -5, status: 'minor', note: 'Same Line (-5)' };
+      }
+      if ((pLine === 'DEF' && sLine === 'MID') || (pLine === 'MID' && sLine === 'DEF') ||
+          (pLine === 'MID' && sLine === 'FWD') || (pLine === 'FWD' && sLine === 'MID')) {
+        return { penalty: -8, status: 'severe', note: 'Out of Pos (-8)' };
+      }
+      return { penalty: -15, status: 'severe', note: 'Extreme OOP (-15)' };
+    }
+
+    function autoOptimizeLineup(playerObj, formatKey) {
+      const cfg = FORMAT_CONFIGS[formatKey];
+      if (!cfg) return;
+      const slots = cfg.formations[playerObj.formation] || Object.values(cfg.formations)[0];
+      const owned = (playerObj.squad || [])
+        .map(s => MYSTERY_PLAYERS.find(p => p.id === s.playerId))
+        .filter(Boolean)
+        .sort((a, b) => b.hiddenOvr - a.hiddenOvr);
+
+      const newLineup = {};
+      const usedPlayerIds = new Set();
+      const filledSlotIds = new Set();
+
+      // Pass 1: Exact primary position matches
+      slots.forEach(slot => {
+        const match = owned.find(p => !usedPlayerIds.has(p.id) && p.pos === slot.label);
+        if (match) {
+          newLineup[slot.id] = match.id;
+          usedPlayerIds.add(match.id);
+          filledSlotIds.add(slot.id);
+        }
+      });
+
+      // Pass 2: Listed EA FC secondary positions (-2)
+      slots.forEach(slot => {
+        if (filledSlotIds.has(slot.id)) return;
+        const match = owned.find(p => !usedPlayerIds.has(p.id) && (p.altPos || []).includes(slot.label));
+        if (match) {
+          newLineup[slot.id] = match.id;
+          usedPlayerIds.add(match.id);
+          filledSlotIds.add(slot.id);
+        }
+      });
+
+      // Pass 3: Compatible tactical roles (-4)
+      slots.forEach(slot => {
+        if (filledSlotIds.has(slot.id)) return;
+        const match = owned.find(p => !usedPlayerIds.has(p.id) && (slot.compat || []).includes(p.pos));
+        if (match) {
+          newLineup[slot.id] = match.id;
+          usedPlayerIds.add(match.id);
+          filledSlotIds.add(slot.id);
+        }
+      });
+
+      // Pass 4: Fill any remaining slots with lowest-penalty overflow players
+      slots.forEach(slot => {
+        if (filledSlotIds.has(slot.id)) return;
+        const remaining = owned.filter(p => !usedPlayerIds.has(p.id));
+        if (remaining.length > 0) {
+          remaining.sort((a, b) => {
+            const penA = calculatePositionPenalty(a, slot).penalty;
+            const penB = calculatePositionPenalty(b, slot).penalty;
+            if (penB !== penA) return penB - penA;
+            return b.hiddenOvr - a.hiddenOvr;
+          });
+          const bestFallback = remaining[0];
+          newLineup[slot.id] = bestFallback.id;
+          usedPlayerIds.add(bestFallback.id);
+          filledSlotIds.add(slot.id);
+        }
+      });
+
+      playerObj.lineup = newLineup;
+    }
+
+    // =========================================================================
+    // 4. MYSTERY FOOTBALLERS POOL (LEGENDS, HIDDEN GEMS & BLUFFS — EA FC OVRs)
+    // =========================================================================
+    const MYSTERY_PLAYERS = [
+      // --- FORWARDS (ST / CF / LW / RW) ---
+      {
+        id: 'messi_12', name: 'Lionel Messi', club: 'FC Barcelona', season: '2011–12',
+        pos: 'RW', altPos: ['CF', 'ST', 'CAM'], age: 24, league: 'La Liga',
+        stats: '73 Goals | 29 Assists', marketValue: '€100.0M', lastIncrease: 'August 2011',
+        hiddenOvr: 98, archetype: 'Legend',
+        clues: [
+          'Scored 50 league goals in a single 38-game domestic campaign.',
+          'Netted 5 goals in a single Champions League knockout match against Bayer Leverkusen.',
+          'Won his 4th consecutive Ballon d\'Or in this calendar year.'
+        ]
+      },
+      {
+        id: 'cr7_14', name: 'Cristiano Ronaldo', club: 'Real Madrid', season: '2013–14',
+        pos: 'LW', altPos: ['ST', 'LM'], age: 28, league: 'La Liga',
+        stats: '51 Goals | 17 Assists', marketValue: '€100.0M', lastIncrease: 'January 2014',
+        hiddenOvr: 97, archetype: 'Legend',
+        clues: [
+          'Set the all-time single-season UEFA Champions League scoring record with 17 goals.',
+          'Celebrated La Décima in Lisbon with a late penalty in extra time.',
+          'Shared the European Golden Shoe with Luis Suárez.'
+        ]
+      },
+      {
+        id: 'henry_04', name: 'Thierry Henry', club: 'Arsenal', season: '2003–04',
+        pos: 'ST', altPos: ['LW', 'CF'], age: 26, league: 'Premier League',
+        stats: '39 Goals | 15 Assists', marketValue: '€45.0M', lastIncrease: 'January 2004',
+        hiddenOvr: 96, archetype: 'Legend',
+        clues: [
+          'Spearheaded an entire 38-match league campaign without losing a single game.',
+          'Scored a famous solo dribble goal against Liverpool at Highbury.',
+          'Won both the PFA Players\' Player of the Year and FWA Footballer of the Year.'
+        ]
+      },
+      {
+        id: 'r9_98', name: 'Ronaldo Nazário', club: 'Inter Milan', season: '1997–98',
+        pos: 'ST', altPos: ['CF'], age: 21, league: 'Serie A',
+        stats: '34 Goals | 5 Assists', marketValue: '€30.0M', lastIncrease: 'September 1997',
+        hiddenOvr: 96, archetype: 'Legend',
+        clues: [
+          'Broke the world transfer record moving from Spain to Italy at age 20.',
+          'Scored a iconic step-over goal past the goalkeeper in the UEFA Cup Final in Paris.',
+          'Became the youngest Ballon d\'Or winner in history during this season.'
+        ]
+      },
+      {
+        id: 'dinho_06', name: 'Ronaldinho', club: 'FC Barcelona', season: '2005–06',
+        pos: 'LW', altPos: ['CAM', 'LM'], age: 25, league: 'La Liga',
+        stats: '26 Goals | 24 Assists', marketValue: '€70.0M', lastIncrease: 'January 2006',
+        hiddenOvr: 95, archetype: 'Legend',
+        clues: [
+          'Received a standing ovation from Real Madrid fans at the Santiago Bernabéu after scoring twice.',
+          'Won La Liga and the Champions League in Paris as the reigning Ballon d\'Or holder.',
+          'Famous for no-look passes, elasticos, and infectious joy.'
+        ]
+      },
+      {
+        id: 'neymar_15', name: 'Neymar Jr', club: 'FC Barcelona', season: '2014–15',
+        pos: 'LW', altPos: ['CAM', 'ST'], age: 23, league: 'La Liga',
+        stats: '39 Goals | 10 Assists', marketValue: '€80.0M', lastIncrease: 'January 2015',
+        hiddenOvr: 93, archetype: 'Legend',
+        clues: [
+          'Scored in both legs of the quarter-finals, semi-finals, and the Champions League Final in Berlin.',
+          'Completed the famous "MSN" attacking trident in a Continental Treble.',
+          'Finished 3rd in the 2015 Ballon d\'Or behind Messi and Ronaldo.'
+        ]
+      },
+      {
+        id: 'suarez_14', name: 'Luis Suárez', club: 'Liverpool', season: '2013–14',
+        pos: 'ST', altPos: ['CF', 'RW'], age: 27, league: 'Premier League',
+        stats: '31 Goals | 17 Assists', marketValue: '€52.0M', lastIncrease: 'January 2014',
+        hiddenOvr: 94, archetype: 'Legend',
+        clues: [
+          'Missed the first 5 league matches through suspension yet still won the Golden Boot without taking a single penalty.',
+          'Scored 4 sensational goals in one match against Norwich City.',
+          'Formed the deadly "SAS" strike partnership in a narrow title race.'
+        ]
+      },
+      {
+        id: 'benzema_22', name: 'Karim Benzema', club: 'Real Madrid', season: '2021–22',
+        pos: 'ST', altPos: ['CF'], age: 34, league: 'La Liga',
+        stats: '44 Goals | 15 Assists', marketValue: '€30.0M', lastIncrease: 'March 2022',
+        hiddenOvr: 94, archetype: 'Legend',
+        clues: [
+          'Scored back-to-back Champions League knockout hat-tricks against PSG and Chelsea.',
+          'Won La Liga, the Champions League, and the 2022 Ballon d\'Or at age 34.',
+          'Wore a signature hand bandage throughout his greatest individual campaign.'
+        ]
+      },
+      {
+        id: 'rooney_10', name: 'Wayne Rooney', club: 'Manchester United', season: '2009–10',
+        pos: 'ST', altPos: ['CF', 'CAM'], age: 24, league: 'Premier League',
+        stats: '34 Goals | 7 Assists', marketValue: '€53.0M', lastIncrease: 'January 2010',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Stepped up as the sole focal point after Cristiano Ronaldo left for Spain.',
+          'Won both PFA Players\' Player of the Year and FWA Footballer of the Year.',
+          'Scored 4 goals in a single league game against Hull City.'
+        ]
+      },
+      {
+        id: 'drogba_10', name: 'Didier Drogba', club: 'Chelsea', season: '2009–10',
+        pos: 'ST', altPos: [], age: 32, league: 'Premier League',
+        stats: '37 Goals | 16 Assists', marketValue: '€32.0M', lastIncrease: 'January 2010',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Won the Premier League Golden Boot with 29 league goals, including a final-day hat-trick in an 8-0 win.',
+          'Scored the winning free-kick in the FA Cup Final to complete a domestic double.',
+          'Bully of centre-backs who thrived in Wembley finals.'
+        ]
+      },
+      {
+        id: 'haaland_23', name: 'Erling Haaland', club: 'Manchester City', season: '2022–23',
+        pos: 'ST', altPos: ['CF'], age: 22, league: 'Premier League',
+        stats: '52 Goals | 9 Assists', marketValue: '€170.0M', lastIncrease: 'November 2022',
+        hiddenOvr: 94, archetype: 'Modern Star',
+        clues: [
+          'Shattered the single-season Premier League scoring record with 36 league goals.',
+          'Scored 5 goals in 57 minutes in a Champions League Round of 16 tie.',
+          'Won a historic Continental Treble in his debut season in England.'
+        ]
+      },
+      {
+        id: 'mbappe_22', name: 'Kylian Mbappé', club: 'Paris Saint-Germain', season: '2021–22',
+        pos: 'LW', altPos: ['ST', 'RW'], age: 23, league: 'Ligue 1',
+        stats: '39 Goals | 26 Assists', marketValue: '€160.0M', lastIncrease: 'December 2021',
+        hiddenOvr: 94, archetype: 'Modern Star',
+        clues: [
+          'Finished as both top scorer and top assist provider in his domestic league.',
+          'Turned down a summer move to Madrid to sign a massive contract extension.',
+          'Outshone superstar teammates Messi and Neymar in output all season.'
+        ]
+      },
+      {
+        id: 'salah_18', name: 'Mohamed Salah', club: 'Liverpool', season: '2017–18',
+        pos: 'RW', altPos: ['ST', 'RM'], age: 25, league: 'Premier League',
+        stats: '44 Goals | 16 Assists', marketValue: '€80.0M', lastIncrease: 'January 2018',
+        hiddenOvr: 93, archetype: 'Modern Star',
+        clues: [
+          'Returned to England after spells in Italy and broke the 38-game Premier League scoring record with 32 goals.',
+          'Left the Champions League Final in tears with a first-half shoulder injury.',
+          'Won the FIFA Puskás Award for a curling Merseyside Derby strike.'
+        ]
+      },
+      {
+        id: 'lewa_20', name: 'Robert Lewandowski', club: 'Bayern Munich', season: '2019–20',
+        pos: 'ST', altPos: ['CF'], age: 31, league: 'Bundesliga',
+        stats: '55 Goals | 10 Assists', marketValue: '€60.0M', lastIncrease: 'December 2019',
+        hiddenOvr: 95, archetype: 'Legend',
+        clues: [
+          'Finished as top scorer in the league, domestic cup, and Champions League in a sextuple-winning campaign.',
+          'Scored 4 goals in 14 minutes away at Red Star Belgrade.',
+          'Was widely expected to win the 2020 Ballon d\'Or before the ceremony was cancelled.'
+        ]
+      },
+      {
+        id: 'robben_13', name: 'Arjen Robben', club: 'Bayern Munich', season: '2012–13',
+        pos: 'RW', altPos: ['RM', 'LW'], age: 29, league: 'Bundesliga',
+        stats: '13 Goals | 13 Assists', marketValue: '€24.0M', lastIncrease: 'January 2013',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Scored the 89th-minute Wembley winner in the Champions League Final after cutting inside onto his left foot.',
+          'Formed the legendary "Robbery" wing partnership in a Treble-winning season.',
+          'Everybody knew he would cut inside onto his left foot, yet nobody could stop it.'
+        ]
+      },
+      {
+        id: 'vini_24', name: 'Vinícius Júnior', club: 'Real Madrid', season: '2023–24',
+        pos: 'LW', altPos: ['LM', 'ST'], age: 23, league: 'La Liga',
+        stats: '24 Goals | 11 Assists', marketValue: '€180.0M', lastIncrease: 'March 2024',
+        hiddenOvr: 92, archetype: 'Modern Star',
+        clues: [
+          'Scored a first-half hat-trick in the Spanish Super Cup Final and netted in the Champions League Final at Wembley.',
+          'Won FIFA The Best Men\'s Player and finished runner-up in the 2024 Ballon d\'Or.',
+          'Tormented full-backs with relentless 1v1 dribbles down the left.'
+        ]
+      },
+      {
+        id: 'firmino_18', name: 'Roberto Firmino', club: 'Liverpool', season: '2017–18',
+        pos: 'CF', altPos: ['ST', 'CAM'], age: 26, league: 'Premier League',
+        stats: '27 Goals | 17 Assists', marketValue: '€70.0M', lastIncrease: 'March 2018',
+        hiddenOvr: 89, archetype: 'Hidden Gem (False 9 Glue)',
+        clues: [
+          'Scored 10 Champions League goals while acting as the selfless pressing False 9 between Salah and Mané.',
+          'Famous for no-look tap-ins, kung-fu kick celebrations, and dazzling white teeth.',
+          'Completed more tackles in the final third than almost any forward in Europe.'
+        ]
+      },
+      {
+        id: 'michu_13', name: 'Michu', club: 'Swansea City', season: '2012–13',
+        pos: 'ST', altPos: ['CAM', 'CF'], age: 26, league: 'Premier League',
+        stats: '22 Goals | 3 Assists', marketValue: '€15.0M', lastIncrease: 'January 2013',
+        hiddenOvr: 80, archetype: 'BLUFF (One-Season Wonder)',
+        clues: [
+          'Signed for just £2 million from Rayo Vallecano and instantly became a Fantasy Football legend.',
+          'Celebrated every goal with his signature hand-by-ear twist.',
+          'Won the League Cup at Wembley before chronic ankle injuries derailed his career.'
+        ]
+      },
+      {
+        id: 'piatek_19', name: 'Krzysztof Piątek', club: 'Genoa / AC Milan', season: '2018–19',
+        pos: 'ST', altPos: [], age: 23, league: 'Serie A',
+        stats: '30 Goals | 1 Assist', marketValue: '€40.0M', lastIncrease: 'March 2019',
+        hiddenOvr: 80, archetype: 'BLUFF (One-Season Wonder)',
+        clues: [
+          'Scored in his first 7 consecutive Serie A appearances before earning a €35M January move.',
+          'Famous for his dual finger-gun "Il Pistolero" goal celebration.',
+          'Outscored Cristiano Ronaldo for long stretches of this Serie A campaign.'
+        ]
+      },
+      {
+        id: 'jovic_19', name: 'Luka Jović', club: 'Eintracht Frankfurt', season: '2018–19',
+        pos: 'ST', altPos: ['CF'], age: 21, league: 'Bundesliga',
+        stats: '27 Goals | 7 Assists', marketValue: '€60.0M', lastIncrease: 'March 2019',
+        hiddenOvr: 81, archetype: 'BLUFF (One-Season Wonder)',
+        clues: [
+          'Became the youngest player to score 5 goals in a single Bundesliga match.',
+          'Carried his club to the Europa League semi-finals, scoring home and away against Chelsea.',
+          'Earned a €63M transfer to Real Madrid right after this breakout year.'
+        ]
+      },
+      {
+        id: 'pepe_19', name: 'Nicolas Pépé', club: 'LOSC Lille', season: '2018–19',
+        pos: 'RW', altPos: ['RM', 'ST'], age: 23, league: 'Ligue 1',
+        stats: '23 Goals | 12 Assists', marketValue: '€65.0M', lastIncrease: 'April 2019',
+        hiddenOvr: 82, archetype: 'BLUFF (One-Season Wonder)',
+        clues: [
+          'Finished second only to Kylian Mbappé in Ligue 1 scoring with 22 league goals.',
+          'Became Arsenal\'s club-record £72M signing following this campaign.',
+          'Converted 9 penalties and dominated counter-attacks from the right flank.'
+        ]
+      },
+      {
+        id: 'grafite_09', name: 'Grafite', club: 'VfL Wolfsburg', season: '2008–09',
+        pos: 'ST', altPos: ['CF'], age: 30, league: 'Bundesliga',
+        stats: '35 Goals | 13 Assists', marketValue: '€14.0M', lastIncrease: 'April 2009',
+        hiddenOvr: 81, archetype: 'BLUFF (One-Season Wonder)',
+        clues: [
+          'Won the Bundesliga Golden Boot despite missing several matches, firing his club to a shock title.',
+          'Scored a famous backheel goal after dribbling past Bayern Munich\'s entire defense in a 5-1 rout.',
+          'Formed the highest-scoring strike duo in Bundesliga history alongside Edin Džeko.'
+        ]
+      },
+      {
+        id: 'zaki_09', name: 'Amr Zaki', club: 'Wigan Athletic', season: '2008–09',
+        pos: 'ST', altPos: [], age: 25, league: 'Premier League',
+        stats: '11 Goals | 2 Assists', marketValue: '€9.0M', lastIncrease: 'November 2008',
+        hiddenOvr: 77, archetype: 'BLUFF (Half-Season Wonder)',
+        clues: [
+          'Led the Premier League scoring charts ahead of Torres and Rooney by October with 7 goals in 8 games.',
+          'Scored a sensational overhead bicycle kick at Anfield against Liverpool.',
+          'Fell out with manager Steve Bruce after returning late from international duty and never scored again.'
+        ]
+      },
+
+      // --- MIDFIELDERS (CDM / CM / CAM / LM / RM) ---
+      {
+        id: 'zidane_02', name: 'Zinedine Zidane', club: 'Real Madrid', season: '2001–02',
+        pos: 'CAM', altPos: ['CM', 'LM'], age: 29, league: 'La Liga',
+        stats: '12 Goals | 15 Assists', marketValue: '€75.0M', lastIncrease: 'July 2001',
+        hiddenOvr: 96, archetype: 'Legend',
+        clues: [
+          'Scored arguably the greatest Champions League Final goal ever with a left-footed volley in Glasgow.',
+          'Arrived in Spain for a world-record €77.5M fee.',
+          'Glided across midfield with roulette turns and effortless first touches.'
+        ]
+      },
+      {
+        id: 'kaka_07', name: 'Kaká', club: 'AC Milan', season: '2006–07',
+        pos: 'CAM', altPos: ['CF', 'CM'], age: 25, league: 'Serie A',
+        stats: '18 Goals | 11 Assists', marketValue: '€55.0M', lastIncrease: 'January 2007',
+        hiddenOvr: 95, archetype: 'Legend',
+        clues: [
+          'Finished as Champions League top scorer with 10 goals from attacking midfield.',
+          'Made two Manchester United defenders collide at Old Trafford with a famous head-flick.',
+          'Won the 2007 Ballon d\'Or—the last player to win it before the Messi-Ronaldo decade.'
+        ]
+      },
+      {
+        id: 'xavi_11', name: 'Xavi Hernández', club: 'FC Barcelona', season: '2010–11',
+        pos: 'CM', altPos: ['CAM', 'CDM'], age: 31, league: 'La Liga',
+        stats: '5 Goals | 15 Assists', marketValue: '€45.0M', lastIncrease: 'January 2011',
+        hiddenOvr: 95, archetype: 'Legend',
+        clues: [
+          'Completed 148 passes in a single Champions League Final against Manchester United at Wembley.',
+          'Dictated tiki-taka tempo with 360-degree scanning and metronomic precision.',
+          'Finished 3rd in the Ballon d\'Or for three consecutive years around this peak.'
+        ]
+      },
+      {
+        id: 'iniesta_12', name: 'Andrés Iniesta', club: 'FC Barcelona', season: '2011–12',
+        pos: 'CM', altPos: ['LW', 'CAM'], age: 27, league: 'La Liga',
+        stats: '8 Goals | 12 Assists', marketValue: '€65.0M', lastIncrease: 'January 2012',
+        hiddenOvr: 95, archetype: 'Legend',
+        clues: [
+          'Named UEFA Best Player in Europe and Euro 2012 Player of the Tournament.',
+          'Famous for La Croqueta dribbles that glided effortlessly out of triple-team pressure.',
+          'Partnered Xavi and Busquets in midfield.'
+        ]
+      },
+      {
+        id: 'gerrard_09', name: 'Steven Gerrard', club: 'Liverpool', season: '2008–09',
+        pos: 'CAM', altPos: ['CM', 'RM'], age: 28, league: 'Premier League',
+        stats: '24 Goals | 13 Assists', marketValue: '€42.0M', lastIncrease: 'January 2009',
+        hiddenOvr: 93, archetype: 'Legend',
+        clues: [
+          'Formed an iconic telepathic partnership playing right behind Fernando Torres.',
+          'Won the FWA Footballer of the Year and scored in a 4-1 demolition at Old Trafford.',
+          'Renowned for thunderous 30-yard half-volleys and hollywood diagonal passes.'
+        ]
+      },
+      {
+        id: 'lampard_10', name: 'Frank Lampard', club: 'Chelsea', season: '2009–10',
+        pos: 'CM', altPos: ['CAM'], age: 31, league: 'Premier League',
+        stats: '27 Goals | 18 Assists', marketValue: '€35.0M', lastIncrease: 'January 2010',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Scored 22 Premier League goals and 14 assists from central midfield in a Double-winning campaign.',
+          'Netted 4 goals in a single league game against Aston Villa.',
+          'All-time record goalscorer for his London club despite playing in midfield.'
+        ]
+      },
+      {
+        id: 'kdb_20', name: 'Kevin De Bruyne', club: 'Manchester City', season: '2019–20',
+        pos: 'CAM', altPos: ['CM', 'RW'], age: 28, league: 'Premier League',
+        stats: '16 Goals | 23 Assists', marketValue: '€120.0M', lastIncrease: 'December 2019',
+        hiddenOvr: 94, archetype: 'Modern Star',
+        clues: [
+          'Equaled Thierry Henry\'s all-time Premier League single-season record of 20 assists.',
+          'Won the PFA Players\' Player of the Year award despite his team finishing second.',
+          'Renowned for whipped early crosses from the right half-space.'
+        ]
+      },
+      {
+        id: 'modric_18', name: 'Luka Modrić', club: 'Real Madrid', season: '2017–18',
+        pos: 'CM', altPos: ['CAM', 'CDM'], age: 32, league: 'La Liga',
+        stats: '2 Goals | 8 Assists', marketValue: '€25.0M', lastIncrease: 'January 2018',
+        hiddenOvr: 94, archetype: 'Hidden Gem (Low G/A, Elite OVR)',
+        clues: [
+          'Won his 3rd consecutive Champions League title before captaining his nation to a World Cup Final.',
+          'Broke the 10-year Messi-Ronaldo duopoly to win the 2018 Ballon d\'Or.',
+          'Mastered outside-of-the-boot trivela passes with modest raw goal numbers.'
+        ]
+      },
+      {
+        id: 'kante_17', name: 'N\'Golo Kanté', club: 'Chelsea', season: '2016–17',
+        pos: 'CDM', altPos: ['CM'], age: 26, league: 'Premier League',
+        stats: '2 Goals | 1 Assist', marketValue: '€50.0M', lastIncrease: 'February 2017',
+        hiddenOvr: 92, archetype: 'Hidden Gem (Low G/A, Elite OVR)',
+        clues: [
+          'Became the first outfield player to win back-to-back English top-flight titles with two different clubs.',
+          'Swept PFA Player of the Year, FWA Footballer of the Year, and Premier League Player of the Season.',
+          'Covered every blade of grass with relentless interceptions despite scoring just twice.'
+        ]
+      },
+      {
+        id: 'busquets_11', name: 'Sergio Busquets', club: 'FC Barcelona', season: '2010–11',
+        pos: 'CDM', altPos: ['CM'], age: 22, league: 'La Liga',
+        stats: '1 Goal | 4 Assists', marketValue: '€30.0M', lastIncrease: 'January 2011',
+        hiddenOvr: 92, archetype: 'Hidden Gem (Low G/A, Elite OVR)',
+        clues: [
+          'Anchored arguably the greatest club midfield trio ever alongside Xavi and Iniesta.',
+          'Vicente del Bosque famously said: "Watch the game, you don\'t see him; watch him, you see the whole game."',
+          'Won both La Liga and the Champions League at Wembley in this campaign.'
+        ]
+      },
+      {
+        id: 'makelele_02', name: 'Claude Makélélé', club: 'Real Madrid', season: '2001–02',
+        pos: 'CDM', altPos: ['CM'], age: 29, league: 'La Liga',
+        stats: '1 Goal | 2 Assists', marketValue: '€18.0M', lastIncrease: 'October 2001',
+        hiddenOvr: 91, archetype: 'Hidden Gem (Low G/A, Elite OVR)',
+        clues: [
+          'Had an entire tactical role—the defensive midfield anchor—named after him.',
+          'Did all the defensive dirty work behind Zidane, Figo, and Raúl.',
+          'Zidane famously asked "Why put another layer of gold paint on the Bentley when you are losing the entire engine?" when he was sold.'
+        ]
+      },
+      {
+        id: 'pirlo_12', name: 'Andrea Pirlo', club: 'Juventus', season: '2011–12',
+        pos: 'CDM', altPos: ['CM'], age: 32, league: 'Serie A',
+        stats: '3 Goals | 14 Assists', marketValue: '€10.0M', lastIncrease: 'January 2012',
+        hiddenOvr: 92, archetype: 'Hidden Gem (Low Market Value, Elite OVR)',
+        clues: [
+          'Signed on a free transfer after being deemed too old and sparked an unbeaten Scudetto run.',
+          'Completed more passes than any other player in Europe\'s top 5 leagues.',
+          'Followed this season with a famous Panenka penalty against England at Euro 2012.'
+        ]
+      },
+      {
+        id: 'yaya_14', name: 'Yaya Touré', club: 'Manchester City', season: '2013–14',
+        pos: 'CM', altPos: ['CDM', 'CAM'], age: 30, league: 'Premier League',
+        stats: '24 Goals | 12 Assists', marketValue: '€30.0M', lastIncrease: 'January 2014',
+        hiddenOvr: 91, archetype: 'Legend',
+        clues: [
+          'Became only the second central midfielder in Premier League history to score 20+ league goals in a season.',
+          'Scored 6 direct free-kicks and powered box-to-box runs to win the league title.',
+          'Famous for his unstoppable locomotive bursts from deep midfield.'
+        ]
+      },
+      {
+        id: 'bellingham_24', name: 'Jude Bellingham', club: 'Real Madrid', season: '2023–24',
+        pos: 'CAM', altPos: ['CM', 'CF'], age: 20, league: 'La Liga',
+        stats: '23 Goals | 13 Assists', marketValue: '€180.0M', lastIncrease: 'December 2023',
+        hiddenOvr: 92, archetype: 'Modern Star',
+        clues: [
+          'Scored stoppage-time winners in both El Clásico league fixtures in his debut season in Spain.',
+          'Celebrated goals with outstretched arms in front of the Bernabéu crowd.',
+          'Won La Liga and the Champions League at age 20.'
+        ]
+      },
+      {
+        id: 'rodri_24', name: 'Rodri', club: 'Manchester City', season: '2023–24',
+        pos: 'CDM', altPos: ['CM'], age: 27, league: 'Premier League',
+        stats: '9 Goals | 14 Assists', marketValue: '€120.0M', lastIncrease: 'March 2024',
+        hiddenOvr: 93, archetype: 'Modern Star',
+        clues: [
+          'Went 74 consecutive appearances unbeaten for club and country across this period.',
+          'Won a 4th consecutive Premier League title and Euro 2024 Player of the Tournament.',
+          'Awarded the 2024 Ballon d\'Or as a holding midfielder.'
+        ]
+      },
+      {
+        id: 'payet_16', name: 'Dimitri Payet', club: 'West Ham United', season: '2015–16',
+        pos: 'CAM', altPos: ['LW', 'LM'], age: 29, league: 'Premier League',
+        stats: '12 Goals | 15 Assists', marketValue: '€26.0M', lastIncrease: 'March 2016',
+        hiddenOvr: 84, archetype: 'BLUFF (Cult Hero Peak)',
+        clues: [
+          'Scored outrageous curling free-kicks against Crystal Palace and Manchester United in the final season at Upton Park.',
+          'Named Hammer of the Year and nominated for PFA Player of the Year.',
+          'Forced a transfer back to Marseille just six months later.'
+        ]
+      },
+      {
+        id: 'dele_17', name: 'Dele Alli', club: 'Tottenham Hotspur', season: '2016–17',
+        pos: 'CAM', altPos: ['CM', 'CF'], age: 20, league: 'Premier League',
+        stats: '22 Goals | 13 Assists', marketValue: '€45.0M', lastIncrease: 'February 2017',
+        hiddenOvr: 84, archetype: 'BLUFF (Early Peak)',
+        clues: [
+          'Scored 18 Premier League goals as a 20-year-old attacking midfielder, finishing second in the league.',
+          'Won his second consecutive PFA Young Player of the Year award.',
+          'Notorious for late-arriving runs into the penalty box and nutmegs.'
+        ]
+      },
+
+      // --- DEFENDERS (CB / LB / RB) ---
+      {
+        id: 'maldini_03', name: 'Paolo Maldini', club: 'AC Milan', season: '2002–03',
+        pos: 'CB', altPos: ['LB'], age: 34, league: 'Serie A',
+        stats: '2 Goals | 1 Assist | 21 Clean Sheets', marketValue: '€16.0M', lastIncrease: 'October 2002',
+        hiddenOvr: 95, archetype: 'Hidden Gem (Low Stats, Icon OVR)',
+        clues: [
+          'Captained his boyhood club to Champions League glory at Old Trafford 40 years after his father did the same.',
+          'Named Man of the Match in the 2003 Champions League Final at age 34.',
+          'Transitioned seamlessly from left-back to an iconic central defender.'
+        ]
+      },
+      {
+        id: 'vvd_19', name: 'Virgil van Dijk', club: 'Liverpool', season: '2018–19',
+        pos: 'CB', altPos: [], age: 27, league: 'Premier League',
+        stats: '6 Goals | 4 Assists | 26 Clean Sheets', marketValue: '€90.0M', lastIncrease: 'March 2019',
+        hiddenOvr: 93, archetype: 'Legend',
+        clues: [
+          'Completed the entire season without being dribbled past once in competitive club matches.',
+          'Won the PFA Players\' Player of the Year and finished 2nd in the Ballon d\'Or by just 7 points.',
+          'Lifted the Champions League trophy in Madrid.'
+        ]
+      },
+      {
+        id: 'ramos_14', name: 'Sergio Ramos', club: 'Real Madrid', season: '2013–14',
+        pos: 'CB', altPos: ['RB'], age: 28, league: 'La Liga',
+        stats: '7 Goals | 3 Assists | 22 Clean Sheets', marketValue: '€40.0M', lastIncrease: 'January 2014',
+        hiddenOvr: 93, archetype: 'Legend',
+        clues: [
+          'Scored a famous 92:48 equalizer header in the Champions League Final in Lisbon.',
+          'Also netted two first-half headers in a 4-0 semi-final demolition in Munich.',
+          'Known for clutch aerial goals and aggressive front-foot defending.'
+        ]
+      },
+      {
+        id: 'nesta_03', name: 'Alessandro Nesta', club: 'AC Milan', season: '2002–03',
+        pos: 'CB', altPos: [], age: 27, league: 'Serie A',
+        stats: '2 Goals | 0 Assists | 22 Clean Sheets', marketValue: '€32.0M', lastIncrease: 'September 2002',
+        hiddenOvr: 93, archetype: 'Hidden Gem (Low G/A, Elite OVR)',
+        clues: [
+          'Joined from Lazio on deadline day and immediately won the Champions League and Coppa Italia.',
+          'Converted a crucial penalty in the Champions League Final shootout.',
+          'Renowned for silky slide tackles that left strikers without a scratch.'
+        ]
+      },
+      {
+        id: 'terry_05', name: 'John Terry', club: 'Chelsea', season: '2004–05',
+        pos: 'CB', altPos: [], age: 24, league: 'Premier League',
+        stats: '8 Goals | 1 Assist | 29 Clean Sheets', marketValue: '€28.0M', lastIncrease: 'January 2005',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Captained a defense that conceded just 15 goals across an entire 38-game Premier League season.',
+          'Won the PFA Players\' Player of the Year as a centre-back.',
+          'Scored a towering header to knock Barcelona out of the Champions League.'
+        ]
+      },
+      {
+        id: 'ferdinand_08', name: 'Rio Ferdinand', club: 'Manchester United', season: '2007–08',
+        pos: 'CB', altPos: [], age: 29, league: 'Premier League',
+        stats: '3 Goals | 1 Assist | 25 Clean Sheets', marketValue: '€32.0M', lastIncrease: 'January 2008',
+        hiddenOvr: 91, archetype: 'Hidden Gem (Low G/A, Elite OVR)',
+        clues: [
+          'Formed an impenetrable centre-back partnership with Nemanja Vidić in a Double-winning season.',
+          'Captained his side in the rainy Champions League Final in Moscow.',
+          'Glided out from the back with Rolls-Royce composure and zero fouls.'
+        ]
+      },
+      {
+        id: 'alves_11', name: 'Dani Alves', club: 'FC Barcelona', season: '2010–11',
+        pos: 'RB', altPos: ['RWB', 'RM'], age: 28, league: 'La Liga',
+        stats: '4 Goals | 21 Assists | 24 Clean Sheets', marketValue: '€35.0M', lastIncrease: 'January 2011',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Registered 21 assists from right-back while overlapping Lionel Messi on the right flank.',
+          'Won La Liga and the Champions League at Wembley.',
+          'Regarded as the most decorated right-back in football history.'
+        ]
+      },
+      {
+        id: 'lahm_14', name: 'Philipp Lahm', club: 'Bayern Munich', season: '2013–14',
+        pos: 'RB', altPos: ['CDM', 'LB'], age: 30, league: 'Bundesliga',
+        stats: '1 Goal | 8 Assists | 24 Clean Sheets', marketValue: '€30.0M', lastIncrease: 'October 2013',
+        hiddenOvr: 92, archetype: 'Hidden Gem (Low Goals, Elite OVR)',
+        clues: [
+          'Pep Guardiola called him "the most intelligent player I have ever coached" after moving him into midfield.',
+          'Captained his club to a domestic double and his country to the 2014 World Cup.',
+          'Famous for never receiving a single red card in his entire career.'
+        ]
+      },
+      {
+        id: 'marcelo_17', name: 'Marcelo', club: 'Real Madrid', season: '2016–17',
+        pos: 'LB', altPos: ['LWB', 'LM'], age: 29, league: 'La Liga',
+        stats: '3 Goals | 14 Assists | 14 Clean Sheets', marketValue: '€38.0M', lastIncrease: 'February 2017',
+        hiddenOvr: 91, archetype: 'Legend',
+        clues: [
+          'Provided the decisive extra-time assist against Bayern Munich and a Champions League Final assist in Cardiff.',
+          'Played almost like a left-winger with outrageous first-touch control.',
+          'Won a La Liga and Champions League double.'
+        ]
+      },
+      {
+        id: 'cole_05', name: 'Ashley Cole', club: 'Arsenal', season: '2004–05',
+        pos: 'LB', altPos: ['LWB'], age: 24, league: 'Premier League',
+        stats: '2 Goals | 6 Assists | 16 Clean Sheets', marketValue: '€24.0M', lastIncrease: 'January 2005',
+        hiddenOvr: 90, archetype: 'Hidden Gem (Elite Full-Back)',
+        clues: [
+          'Pocketed prime Cristiano Ronaldo in multiple high-stakes clashes for both club and country.',
+          'Combined relentless overlapping stamina with last-ditch goal-line clearances.',
+          'Named in the PFA Team of the Year and won the FA Cup.'
+        ]
+      },
+      {
+        id: 'trent_20', name: 'Trent Alexander-Arnold', club: 'Liverpool', season: '2019–20',
+        pos: 'RB', altPos: ['RWB', 'CM'], age: 21, league: 'Premier League',
+        stats: '4 Goals | 15 Assists | 17 Clean Sheets', marketValue: '€110.0M', lastIncrease: 'December 2019',
+        hiddenOvr: 90, archetype: 'Modern Star',
+        clues: [
+          'Broke the Premier League single-season assist record for a defender with 13 league assists.',
+          'Won PFA Young Player of the Year as his boyhood club ended a 30-year title drought.',
+          'Dictated play from right-back with diagonal switches and whipped set-pieces.'
+        ]
+      },
+      {
+        id: 'cancelo_22', name: 'João Cancelo', club: 'Manchester City', season: '2021–22',
+        pos: 'LB', altPos: ['RB', 'LWB'], age: 27, league: 'Premier League',
+        stats: '3 Goals | 10 Assists | 23 Clean Sheets', marketValue: '€65.0M', lastIncrease: 'December 2021',
+        hiddenOvr: 88, archetype: 'Modern Star',
+        clues: [
+          'Redefined the inverted full-back role from the left side while naturally right-footed.',
+          'Named in the PFA Team of the Year after delivering trivela assists.',
+          'Won back-to-back Premier League titles.'
+        ]
+      },
+      {
+        id: 'gosens_21', name: 'Robin Gosens', club: 'Atalanta', season: '2020–21',
+        pos: 'LB', altPos: ['LWB', 'LM'], age: 26, league: 'Serie A',
+        stats: '12 Goals | 8 Assists | 11 Clean Sheets', marketValue: '€35.0M', lastIncrease: 'March 2021',
+        hiddenOvr: 82, archetype: 'BLUFF (High Wing-Back Stats)',
+        clues: [
+          'Scored 11 Serie A goals from left wing-back in Gasperini\'s ultra-attacking system.',
+          'Starred at Euro 2020 against Portugal before struggling for minutes after moving to Inter.',
+          'Looked like a prime striker on the stat sheet despite playing defender.'
+        ]
+      },
+      {
+        id: 'alonso_17', name: 'Marcos Alonso', club: 'Chelsea', season: '2016–17',
+        pos: 'LB', altPos: ['LWB', 'LM'], age: 26, league: 'Premier League',
+        stats: '6 Goals | 3 Assists | 16 Clean Sheets', marketValue: '€25.0M', lastIncrease: 'March 2017',
+        hiddenOvr: 81, archetype: 'BLUFF (Wing-Back System)',
+        clues: [
+          'Thrived as a left wing-back in Antonio Conte\'s 3-4-3 title-winning machine.',
+          'Notorious for elite left-footed volleys and free-kicks despite sluggish recovery pace.',
+          'Scored a brace away at Leicester City.'
+        ]
+      },
+
+      // --- GOALKEEPERS (GK) ---
+      {
+        id: 'neuer_14', name: 'Manuel Neuer', club: 'Bayern Munich', season: '2013–14',
+        pos: 'GK', altPos: [], age: 28, league: 'Bundesliga',
+        stats: '0 Goals | 0 Assists | 26 Clean Sheets', marketValue: '€40.0M', lastIncrease: 'January 2014',
+        hiddenOvr: 95, archetype: 'Hidden Gem (GK Legend)',
+        clues: [
+          'Revolutionized goalkeeping as the ultimate sweeper-keeper for both club and country.',
+          'Finished 3rd in the 2014 Ballon d\'Or—the highest finish for a goalkeeper since Oliver Kahn.',
+          'Won a domestic double and the World Cup Golden Glove.'
+        ]
+      },
+      {
+        id: 'buffon_06', name: 'Gianluigi Buffon', club: 'Juventus', season: '2005–06',
+        pos: 'GK', altPos: [], age: 28, league: 'Serie A',
+        stats: '0 Goals | 0 Assists | 21 Clean Sheets', marketValue: '€35.0M', lastIncrease: 'October 2005',
+        hiddenOvr: 95, archetype: 'Hidden Gem (GK Legend)',
+        clues: [
+          'Finished runner-up in the 2006 Ballon d\'Or after conceding only 2 goals (an own goal and a penalty) at the World Cup.',
+          'Made a legendary reflex save against Zinedine Zidane\'s extra-time header in Berlin.',
+          'Stayed loyal to his club despite relegation to Serie B that summer.'
+        ]
+      },
+      {
+        id: 'casillas_10', name: 'Iker Casillas', club: 'Real Madrid', season: '2009–10',
+        pos: 'GK', altPos: [], age: 29, league: 'La Liga',
+        stats: '0 Goals | 0 Assists | 19 Clean Sheets', marketValue: '€32.0M', lastIncrease: 'January 2010',
+        hiddenOvr: 93, archetype: 'Hidden Gem (GK Legend)',
+        clues: [
+          'Nicknamed "San Iker" for impossible one-on-one point-blank saves.',
+          'Captained Spain to their first-ever World Cup trophy in Johannesburg, saving Arjen Robben\'s breakaway with his toe.',
+          'Won the Yashin / World Cup Golden Glove award.'
+        ]
+      },
+      {
+        id: 'vds_09', name: 'Edwin van der Sar', club: 'Manchester United', season: '2008–09',
+        pos: 'GK', altPos: [], age: 38, league: 'Premier League',
+        stats: '0 Goals | 0 Assists | 25 Clean Sheets', marketValue: '€5.0M', lastIncrease: 'January 2009',
+        hiddenOvr: 92, archetype: 'Hidden Gem (Low Value, Icon OVR)',
+        clues: [
+          'Set an all-time world record of 1,311 consecutive league minutes without conceding a single goal at age 38.',
+          'Won the Premier League Golden Glove with 21 league clean sheets.',
+          'Commanded his penalty box with calm distribution and massive reach.'
+        ]
+      },
+      {
+        id: 'courtois_22', name: 'Thibaut Courtois', club: 'Real Madrid', season: '2021–22',
+        pos: 'GK', altPos: [], age: 30, league: 'La Liga',
+        stats: '0 Goals | 0 Assists | 22 Clean Sheets', marketValue: '€60.0M', lastIncrease: 'December 2021',
+        hiddenOvr: 93, archetype: 'Modern Star',
+        clues: [
+          'Produced a record 9 saves in the Champions League Final in Paris to win Man of the Match.',
+          'Won the Yashin Trophy as the best goalkeeper in the world.',
+          'Lifted both La Liga and the Champions League.'
+        ]
+      },
+      {
+        id: 'cech_05', name: 'Petr Čech', club: 'Chelsea', season: '2004–05',
+        pos: 'GK', altPos: [], age: 22, league: 'Premier League',
+        stats: '0 Goals | 0 Assists | 28 Clean Sheets', marketValue: '€22.0M', lastIncrease: 'January 2005',
+        hiddenOvr: 92, archetype: 'Hidden Gem (GK Legend)',
+        clues: [
+          'Kept an all-time record 24 Premier League clean sheets in a single season.',
+          'Went 1,025 consecutive minutes without conceding a single league goal.',
+          'Arrived from Rennes for £7M and immediately became untouchable.'
+        ]
+      },
+      {
+        id: 'alisson_19', name: 'Alisson Becker', club: 'Liverpool', season: '2018–19',
+        pos: 'GK', altPos: [], age: 26, league: 'Premier League',
+        stats: '0 Goals | 0 Assists | 27 Clean Sheets', marketValue: '€80.0M', lastIncrease: 'December 2018',
+        hiddenOvr: 91, archetype: 'Modern Star',
+        clues: [
+          'Won the Premier League Golden Glove, Champions League, and Copa América all in the same season.',
+          'Made a crucial 94th-minute save against Napoli to keep his club alive in the group stage.',
+          'Became the inaugural winner of the Yashin Trophy.'
+        ]
+      },
+      {
+        id: 'mendy_21', name: 'Édouard Mendy', club: 'Chelsea', season: '2020–21',
+        pos: 'GK', altPos: [], age: 29, league: 'Premier League',
+        stats: '0 Goals | 0 Assists | 25 Clean Sheets', marketValue: '€25.0M', lastIncrease: 'March 2021',
+        hiddenOvr: 83, archetype: 'BLUFF (Elite Single Year)',
+        clues: [
+          'Equaled the Champions League record with 9 clean sheets in a single campaign, winning the trophy in Porto.',
+          'Named UEFA Goalkeeper of the Year and FIFA The Best Goalkeeper.',
+          'Lost his starting spot within two seasons despite this fairytale debut year.'
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 5. CLUB CHEMISTRY, TEAMMATES & RIVALRY GRAPH ENGINE
+    // =========================================================================
+    function normalizeClub(clubStr) {
+      if (!clubStr) return '';
+      if (clubStr.includes('Barcelona')) return 'FC Barcelona';
+      if (clubStr.includes('Real Madrid')) return 'Real Madrid';
+      if (clubStr.includes('Liverpool')) return 'Liverpool';
+      if (clubStr.includes('Manchester City')) return 'Manchester City';
+      if (clubStr.includes('Manchester United')) return 'Manchester United';
+      if (clubStr.includes('Chelsea')) return 'Chelsea';
+      if (clubStr.includes('Arsenal')) return 'Arsenal';
+      if (clubStr.includes('Tottenham')) return 'Tottenham Hotspur';
+      if (clubStr.includes('AC Milan')) return 'AC Milan';
+      if (clubStr.includes('Inter Milan')) return 'Inter Milan';
+      if (clubStr.includes('Juventus')) return 'Juventus';
+      if (clubStr.includes('Bayern Munich')) return 'Bayern Munich';
+      return clubStr;
+    }
+
+    // Known real-life club/national teammates across cards for strong chemistry links
+    const KNOWN_TEAMMATE_PAIRS = new Set([
+      'messi_12|xavi_11', 'messi_12|iniesta_12', 'messi_12|busquets_11', 'messi_12|alves_11',
+      'messi_12|dinho_06', 'messi_12|neymar_15', 'messi_12|suarez_14', 'messi_12|mbappe_22',
+      'xavi_11|iniesta_12', 'xavi_11|busquets_11', 'xavi_11|alves_11', 'xavi_11|casillas_10', 'xavi_11|ramos_14',
+      'iniesta_12|busquets_11', 'iniesta_12|alves_11', 'iniesta_12|casillas_10', 'iniesta_12|ramos_14',
+      'busquets_11|alves_11', 'busquets_11|neymar_15', 'busquets_11|suarez_14', 'busquets_11|rodri_24',
+      'neymar_15|suarez_14', 'neymar_15|mbappe_22', 'neymar_15|alves_11', 'neymar_15|marcelo_17', 'neymar_15|alisson_19',
+      'cr7_14|benzema_22', 'cr7_14|ramos_14', 'cr7_14|modric_18', 'cr7_14|marcelo_17', 'cr7_14|casillas_10',
+      'cr7_14|rooney_10', 'cr7_14|ferdinand_08', 'cr7_14|vds_09', 'cr7_14|kaka_07',
+      'benzema_22|ramos_14', 'benzema_22|modric_18', 'benzema_22|marcelo_17', 'benzema_22|courtois_22', 'benzema_22|vini_24',
+      'modric_18|ramos_14', 'modric_18|marcelo_17', 'modric_18|courtois_22', 'modric_18|vini_24', 'modric_18|bellingham_24',
+      'vini_24|bellingham_24', 'vini_24|courtois_22', 'vini_24|rodri_24',
+      'zidane_02|makelele_02', 'zidane_02|casillas_10', 'zidane_02|henry_04',
+      'kaka_07|maldini_03', 'kaka_07|nesta_03', 'kaka_07|pirlo_12', 'kaka_07|dinho_06',
+      'maldini_03|nesta_03', 'maldini_03|pirlo_12', 'nesta_03|pirlo_12', 'pirlo_12|buffon_06',
+      'salah_18|firmino_18', 'salah_18|vvd_19', 'salah_18|trent_20', 'salah_18|alisson_19',
+      'firmino_18|vvd_19', 'firmino_18|trent_20', 'firmino_18|alisson_19',
+      'vvd_19|trent_20', 'vvd_19|alisson_19', 'trent_20|alisson_19', 'trent_20|bellingham_24',
+      'gerrard_09|suarez_14', 'gerrard_09|rooney_10', 'gerrard_09|lampard_10', 'gerrard_09|terry_05', 'gerrard_09|cole_05',
+      'terry_05|lampard_10', 'terry_05|cech_05', 'terry_05|cole_05', 'terry_05|drogba_10', 'terry_05|makelele_02',
+      'lampard_10|cech_05', 'lampard_10|cole_05', 'lampard_10|drogba_10', 'cech_05|drogba_10', 'cech_05|cole_05',
+      'kante_17|alonso_17', 'kante_17|courtois_22', 'kante_17|mendy_21', 'kante_17|mbappe_22',
+      'kdb_20|haaland_23', 'kdb_20|rodri_24', 'kdb_20|cancelo_22', 'haaland_23|rodri_24', 'rodri_24|cancelo_22',
+      'yaya_14|kdb_20', 'yaya_14|messi_12', 'yaya_14|busquets_11',
+      'henry_04|cole_05', 'rooney_10|ferdinand_08', 'rooney_10|vds_09', 'ferdinand_08|vds_09',
+      'neuer_14|lahm_14', 'neuer_14|lewa_20', 'neuer_14|robben_13', 'lahm_14|robben_13', 'lewa_20|robben_13'
+    ]);
+
+    function areTeammates(p1, p2) {
+      if (normalizeClub(p1.club) === normalizeClub(p2.club)) return true;
+      return KNOWN_TEAMMATE_PAIRS.has(`${p1.id}|${p2.id}`) || KNOWN_TEAMMATE_PAIRS.has(`${p2.id}|${p1.id}`);
+    }
+
+    // Fierce football club rivalries that reduce squad chemistry when placed in the same XI
+    const RIVAL_CLUB_PAIRS = new Set([
+      'FC Barcelona|Real Madrid',
+      'Liverpool|Manchester United',
+      'Liverpool|Manchester City',
+      'Arsenal|Tottenham Hotspur',
+      'Arsenal|Chelsea',
+      'Chelsea|Tottenham Hotspur',
+      'AC Milan|Inter Milan',
+      'Juventus|Inter Milan'
+    ]);
+
+    function areClubRivals(p1, p2) {
+      const c1 = normalizeClub(p1.club);
+      const c2 = normalizeClub(p2.club);
+      if (!c1 || !c2 || c1 === c2) return false;
+      return RIVAL_CLUB_PAIRS.has(`${c1}|${c2}`) || RIVAL_CLUB_PAIRS.has(`${c2}|${c1}`);
+    }
+
+    function calculateSquadChemistry(starterPlayers) {
+      let chemScore = 0;
+      let teammateLinks = 0;
+      let leagueLinks = 0;
+      let rivalClashes = 0;
+      const highlights = [];
+
+      for (let i = 0; i < starterPlayers.length; i++) {
+        for (let j = i + 1; j < starterPlayers.length; j++) {
+          const a = starterPlayers[i];
+          const b = starterPlayers[j];
+          if (!a || !b) continue;
+
+          if (areTeammates(a, b)) {
+            chemScore += 1.4;
+            teammateLinks++;
+            if (highlights.length < 4) {
+              highlights.push({ type: 'good', text: `🟢 ${a.name.split(' ').pop()} + ${b.name.split(' ').pop()} (Teammates +1.4)` });
+            }
+          } else if (areClubRivals(a, b)) {
+            chemScore -= 1.2;
+            rivalClashes++;
+            if (highlights.length < 4) {
+              highlights.push({ type: 'bad', text: `🔴 ${a.name.split(' ').pop()} vs ${b.name.split(' ').pop()} (Rivals -1.2)` });
+            }
+          } else if (a.league === b.league) {
+            chemScore += 0.5;
+            leagueLinks++;
+          }
+        }
+      }
+
+      // Clamp chemistry impact between -8.0 and +10.0 OVR equivalent
+      const clampedChem = Math.max(-8, Math.min(10, Math.round(chemScore * 10) / 10));
+      return {
+        chemBonus: clampedChem,
+        teammateLinks,
+        leagueLinks,
+        rivalClashes,
+        highlights
+      };
+    }
+
+    // =========================================================================
+    // 6. GLOBAL STATE & TOAST ALERTS
+    // =========================================================================
+    const state = {
+      screen: 'home',
+      mode: 'solo',
+      roomCode: null,
+      myPlayerId: getOrCreatePlayerId(),
+      playerName: loadSavedName(),
+      selectedAvatarId: loadUnlockedAvatars()[0] || 'bendtner',
+      unlockedAvatarIds: loadUnlockedAvatars(),
+      joinInput: '',
+      activeTab: 'auction',
+      selectedSwapTarget: null,
+      expandedManagerIds: {},
+      lastUnlockedReward: null,
+      tickInterval: null,
+      botTimeout: null,
+      unsubscribeRoom: null,
+      room: {
+        code: 'SOLO',
+        hostId: '',
+        status: 'lobby',
+        format: '5v5',
+        players: {},
+        deck: [],
+        currentIndex: 0,
+        auction: {
+          currentBid: 0,
+          highestBidderId: null,
+          passedIds: [],
+          deadline: 0,
+          duration: BID_DURATION_MS,
+          lastEvent: ''
+        }
+      }
+    };
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        info: 'bg-slate-900/95 border-slate-700 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+        danger: 'bg-rose-950/95 border-rose-500/60 text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl border text-xs font-bold shadow-xl text-center animate-slide-up ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 6. AVATAR FIFA CARD MODAL HELPERS
+    // =========================================================================
+    window.openAvatarModal = (avatarId) => {
+      const av = AVATARS.find(a => a.id === avatarId);
+      if (!av) return;
+      const unlocked = state.unlockedAvatarIds.includes(av.id);
+      const isEquipped = state.selectedAvatarId === av.id;
+
+      const cardClass = av.tier === 'icon'
+        ? 'fut-card-icon text-slate-950'
+        : (av.tier === 'gold' ? 'fut-card-gold text-slate-950' : 'fut-card-silver text-slate-950');
+
+      const modal = document.getElementById('avatar-modal');
+      const content = document.getElementById('avatar-modal-content');
+      content.innerHTML = `
+        <div class="w-72 rounded-3xl p-5 ${cardClass} border-2 border-white/40 relative shadow-2xl">
+          <button onclick="closeAvatarModal()" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/25 text-white font-bold flex items-center justify-center">✕</button>
+
+          <div class="flex items-start justify-between">
+            <div>
+              <div class="font-display text-4xl font-bold leading-none">${av.ovr}</div>
+              <div class="font-display text-sm font-bold uppercase tracking-wider mt-0.5">${av.pos}</div>
+              <div class="text-[10px] font-black uppercase tracking-widest mt-1 px-2 py-0.5 rounded bg-black/15 inline-block">
+                ${av.tier}
+              </div>
+            </div>
+            <div class="mr-5 mt-1">
+              ${renderCaricatureSVG(av, 'w-24 h-24')}
+            </div>
+          </div>
+
+          <div class="text-center border-b border-black/20 pb-2 mt-2">
+            <h3 class="font-display text-2xl font-bold uppercase tracking-tight">${av.name}</h3>
+            <p class="text-xs font-bold opacity-80">${av.subtitle}</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-x-6 gap-y-1.5 py-3 px-2 font-display text-base font-bold">
+            <div class="flex justify-between"><span>${av.stats.PAC}</span><span class="opacity-75">PAC</span></div>
+            <div class="flex justify-between"><span>${av.stats.DRI}</span><span class="opacity-75">DRI</span></div>
+            <div class="flex justify-between"><span>${av.stats.SHO}</span><span class="opacity-75">SHO</span></div>
+            <div class="flex justify-between"><span>${av.stats.DEF}</span><span class="opacity-75">DEF</span></div>
+            <div class="flex justify-between"><span>${av.stats.PAS}</span><span class="opacity-75">PAS</span></div>
+            <div class="flex justify-between"><span>${av.stats.PHY}</span><span class="opacity-75">PHY</span></div>
+          </div>
+
+          ${unlocked ? `
+            <button
+              onclick="equipAvatar('${av.id}'); closeAvatarModal();"
+              class="w-full py-2.5 rounded-xl bg-slate-950 text-white font-display text-sm font-bold uppercase tracking-wider shadow-lg active:scale-95 transition"
+            >
+              ${isEquipped ? '✓ Currently Equipped' : 'Equip Manager Avatar'}
+            </button>
+          ` : `
+            <div class="w-full py-2.5 rounded-xl bg-black/30 text-center text-xs font-extrabold uppercase tracking-wider text-slate-950">
+              🔒 Win an Auction to Unlock
+            </div>
+          `}
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeAvatarModal = () => {
+      const modal = document.getElementById('avatar-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.equipAvatar = (avatarId) => {
+      if (!state.unlockedAvatarIds.includes(avatarId)) return;
+      state.selectedAvatarId = avatarId;
+      if (state.room && state.room.players && state.room.players[state.myPlayerId]) {
+        syncRoomState((r) => {
+          if (r.players[state.myPlayerId]) r.players[state.myPlayerId].avatarId = avatarId;
+        });
+      }
+      render();
+      showToast('Manager avatar equipped!', 'success');
+    };
+
+    // =========================================================================
+    // 7. ROOM SYNC ENGINE (SOLO BOT MODE & NETLIFY BUILT-IN MULTIPLAYER)
+    // =========================================================================
+    function getRoomFingerprint(r) {
+      if (!r) return '';
+      const playerSummary = Object.values(r.players || {}).map(p => ({
+        id: p.id,
+        name: p.name,
+        av: p.avatarId,
+        b: p.budget,
+        sq: (p.squad || []).length,
+        fm: p.formation,
+        lu: p.lineup,
+        lk: !!p.lockedIn
+      }));
+      return JSON.stringify({
+        st: r.status,
+        fmt: r.format,
+        idx: r.currentIndex,
+        bid: r.auction?.currentBid,
+        hb: r.auction?.highestBidderId,
+        ps: r.auction?.passedIds,
+        dl: r.auction?.deadline,
+        ev: r.auction?.lastEvent,
+        pl: playerSummary
+      });
+    }
+
+    async function syncRoomState(mutatorFn) {
+      if (state.mode === 'solo') {
+        mutatorFn(state.room);
+        lastRenderedHash = getRoomFingerprint(state.room);
+        render();
+        return;
+      }
+      if (!state.room.code) return;
+      try {
+        const res = await fetch(`${API_URL}?code=${state.room.code}`);
+        if (!res.ok) return;
+        const fresh = await res.json();
+        mutatorFn(fresh);
+        state.room = fresh;
+        lastRenderedHash = getRoomFingerprint(fresh);
+        render();
+        await fetch(`${API_URL}?code=${state.room.code}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(fresh)
+        });
+      } catch (err) {
+        console.error("Sync error:", err);
+      }
+    }
+
+    function createShuffledDeck() {
+      const gks = MYSTERY_PLAYERS.filter(p => p.pos === 'GK');
+      const defs = MYSTERY_PLAYERS.filter(p => ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(p.pos));
+      const mids = MYSTERY_PLAYERS.filter(p => ['CDM', 'CM', 'CAM', 'LM', 'RM'].includes(p.pos));
+      const fwds = MYSTERY_PLAYERS.filter(p => ['ST', 'CF', 'LW', 'RW'].includes(p.pos));
+
+      const shuffle = (arr) => {
+        const c = [...arr];
+        for (let i = c.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [c[i], c[j]] = [c[j], c[i]];
+        }
+        return c;
+      };
+
+      const sGk = shuffle(gks);
+      const sDef = shuffle(defs);
+      const sMid = shuffle(mids);
+      const sFwd = shuffle(fwds);
+
+      const balanced = [];
+      const maxLen = Math.max(sGk.length, sDef.length, sMid.length, sFwd.length);
+      for (let i = 0; i < maxLen; i++) {
+        const wave = [];
+        if (i < sGk.length) wave.push(sGk[i]);
+        if (i < sDef.length) wave.push(sDef[i]);
+        if (i < sMid.length) wave.push(sMid[i]);
+        if (i < sFwd.length) wave.push(sFwd[i]);
+        balanced.push(...shuffle(wave));
+      }
+      return balanced.map(p => p.id);
+    }
+
+    function makeDefaultPlayer(id, name, avatarId, isBot = false) {
+      const defaultFmt = '5v5';
+      const defaultFormation = Object.keys(FORMAT_CONFIGS[defaultFmt].formations)[0];
+      return {
+        id,
+        name,
+        avatarId,
+        isBot,
+        budget: 100.0,
+        squad: [],
+        formation: defaultFormation,
+        lineup: {},
+        lockedIn: isBot // Bots auto-lock their optimized formations
+      };
+    }
+
+    window.startSoloMode = () => {
+      const name = (state.playerName || '').trim() || 'Gaffer';
+      state.playerName = name;
+      try { localStorage.setItem('bcbc_player_name', name); } catch (e) {}
+
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      state.mode = 'solo';
+
+      const me = makeDefaultPlayer(state.myPlayerId, name, state.selectedAvatarId, false);
+      const bot1 = makeDefaultPlayer('bot_1', 'Pep Botdiola', 'karius', true);
+      const bot2 = makeDefaultPlayer('bot_2', 'José Botrinho', 'akinfenwa', true);
+      const bot3 = makeDefaultPlayer('bot_3', 'Sir Alex Bot', 'philjones', true);
+
+      state.room = {
+        code: 'SOLO',
+        hostId: state.myPlayerId,
+        status: 'lobby',
+        format: '5v5',
+        players: {
+          [me.id]: me,
+          [bot1.id]: bot1,
+          [bot2.id]: bot2,
+          [bot3.id]: bot3
+        },
+        deck: createShuffledDeck(),
+        currentIndex: 0,
+        auction: {
+          currentBid: 0,
+          highestBidderId: null,
+          passedIds: [],
+          deadline: 0,
+          duration: BID_DURATION_MS,
+          lastEvent: ''
+        }
+      };
+      state.screen = 'lobby';
+      lastRenderedHash = '';
+      startGameLoop();
+      render();
+    };
+
+    window.createOnlineRoom = async () => {
+      const name = (state.playerName || '').trim() || 'Host Gaffer';
+      state.playerName = name;
+      try { localStorage.setItem('bcbc_player_name', name); } catch (e) {}
+
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+
+      const me = makeDefaultPlayer(state.myPlayerId, name, state.selectedAvatarId, false);
+      const newRoom = {
+        code,
+        hostId: state.myPlayerId,
+        status: 'lobby',
+        format: '5v5',
+        players: { [me.id]: me },
+        deck: createShuffledDeck(),
+        currentIndex: 0,
+        auction: {
+          currentBid: 0,
+          highestBidderId: null,
+          passedIds: [],
+          deadline: 0,
+          duration: BID_DURATION_MS,
+          lastEvent: ''
+        }
+      };
+
+      try {
+        const res = await fetch(`${API_URL}?code=${code}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newRoom)
+        });
+        if (!res.ok) throw new Error("Failed");
+        state.room = newRoom;
+        lastRenderedHash = '';
+        subscribeToOnlineRoom(code);
+        showToast(`Room ${code} created! Share code with friends.`, 'success');
+      } catch (err) {
+        showToast("Could not create room. Check Netlify deployment.", "danger");
+      }
+    };
+
+    window.joinOnlineRoom = async () => {
+      const code = (state.joinInput || '').trim().toUpperCase();
+      if (code.length !== 4) {
+        showToast("Enter a valid 4-character room code.", "warn");
+        return;
+      }
+      const name = (state.playerName || '').trim() || 'Manager';
+      state.playerName = name;
+      try { localStorage.setItem('bcbc_player_name', name); } catch (e) {}
+
+      try {
+        const res = await fetch(`${API_URL}?code=${code}`);
+        if (!res.ok) {
+          showToast(`Room "${code}" not found!`, "danger");
+          return;
+        }
+        const roomData = await res.json();
+        const playerList = Object.values(roomData.players || {});
+        if (!roomData.players[state.myPlayerId] && playerList.length >= 4) {
+          showToast("Room is already full (Max 4 players).", "danger");
+          return;
+        }
+        if (roomData.status !== 'lobby' && !roomData.players[state.myPlayerId]) {
+          showToast("Auction already in progress!", "warn");
+          return;
+        }
+
+        if (!roomData.players[state.myPlayerId]) {
+          const me = makeDefaultPlayer(state.myPlayerId, name, state.selectedAvatarId, false);
+          me.formation = Object.keys(FORMAT_CONFIGS[roomData.format].formations)[0];
+          roomData.players[state.myPlayerId] = me;
+          await fetch(`${API_URL}?code=${code}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(roomData)
+          });
+        }
+
+        state.room = roomData;
+        lastRenderedHash = '';
+        subscribeToOnlineRoom(code);
+        showToast(`Joined Room ${code}!`, 'success');
+      } catch (err) {
+        showToast("Failed to join room.", "danger");
+      }
+    };
+
+    function subscribeToOnlineRoom(code) {
+      if (pollInterval) clearInterval(pollInterval);
+      state.mode = 'online';
+      state.roomCode = code;
+      state.screen = state.room.status === 'lobby' ? 'lobby' : (state.room.status === 'lockin' ? 'lockin' : (state.room.status === 'judging' ? 'judging' : 'game'));
+      lastRenderedHash = getRoomFingerprint(state.room);
+      render();
+
+      pollInterval = setInterval(async () => {
+        if (state.mode !== 'online' || !state.roomCode) return;
+        try {
+          const res = await fetch(`${API_URL}?code=${code}`);
+          if (!res.ok) return;
+          const fresh = await res.json();
+          const newHash = getRoomFingerprint(fresh);
+          state.room = fresh;
+
+          const targetScreen = fresh.status === 'lobby'
+            ? 'lobby'
+            : (fresh.status === 'lockin'
+              ? 'lockin'
+              : (fresh.status === 'judging' ? 'judging' : 'game'));
+
+          // Only re-render DOM when actual room data changed — eliminates flickering!
+          if (newHash !== lastRenderedHash || state.screen !== targetScreen) {
+            lastRenderedHash = newHash;
+            state.screen = targetScreen;
+            render();
+          }
+        } catch (e) {}
+      }, 950);
+
+      startGameLoop();
+    }
+
+    window.copyRoomCode = () => {
+      const code = state.room.code;
+      const el = document.createElement('textarea');
+      el.value = code;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      showToast(`Copied room code: ${code}`, 'success');
+    };
+
+    window.leaveRoom = () => {
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      if (state.unsubscribeRoom) { state.unsubscribeRoom(); state.unsubscribeRoom = null; }
+      if (state.tickInterval) clearInterval(state.tickInterval);
+      if (state.botTimeout) clearTimeout(state.botTimeout);
+      state.screen = 'home';
+      render();
+    };
+
+    // =========================================================================
+    // 8. HOST SETTINGS & AUCTION FLOW LOGIC
+    // =========================================================================
+    window.setMatchFormat = (fmt) => {
+      if (state.room.hostId !== state.myPlayerId) return;
+      syncRoomState((room) => {
+        room.format = fmt;
+        const defaultFormation = Object.keys(FORMAT_CONFIGS[fmt].formations)[0];
+        Object.values(room.players).forEach(p => {
+          p.formation = defaultFormation;
+          p.lineup = {};
+        });
+      });
+    };
+
+    window.startAuction = () => {
+      if (state.room.hostId !== state.myPlayerId) return;
+      const playerCount = Object.keys(state.room.players).length;
+      if (playerCount < 2) {
+        showToast("Need at least 2 players to start!", "warn");
+        return;
+      }
+      syncRoomState((room) => {
+        room.status = 'auction';
+        room.currentIndex = 0;
+        room.auction = {
+          currentBid: 0,
+          highestBidderId: null,
+          passedIds: [],
+          deadline: Date.now() + BID_DURATION_MS,
+          duration: BID_DURATION_MS,
+          lastEvent: 'Auction started! Bid before the bar runs out.'
+        };
+      });
+      state.screen = 'game';
+      state.activeTab = 'auction';
+      scheduleBotDecision();
+    };
+
+    function getEligibleBidders(room) {
+      const maxSquad = FORMAT_CONFIGS[room.format].total;
+      return Object.values(room.players).filter(p => p.squad.length < maxSquad && p.budget >= 0.5);
+    }
+
+    function allPlayersFull(room) {
+      const maxSquad = FORMAT_CONFIGS[room.format].total;
+      return Object.values(room.players).every(p => p.squad.length >= maxSquad || p.budget < 0.5);
+    }
+
+    window.placeBid = (increment) => {
+      const room = state.room;
+      if (room.status !== 'auction') return;
+      const me = room.players[state.myPlayerId];
+      if (!me) return;
+
+      const maxSquad = FORMAT_CONFIGS[room.format].total;
+      if (me.squad.length >= maxSquad) {
+        showToast("Your squad is already full!", "warn");
+        return;
+      }
+
+      const currentBid = room.auction.currentBid || 0;
+      const nextBid = currentBid === 0 ? 0.5 : Math.round((currentBid + increment) * 10) / 10;
+
+      if (nextBid > me.budget) {
+        showToast(`Insufficient budget! You have €${me.budget.toFixed(1)}M`, "danger");
+        return;
+      }
+
+      if (room.auction.highestBidderId === state.myPlayerId && currentBid > 0) {
+        showToast("You already hold the highest bid!", "info");
+        return;
+      }
+
+      syncRoomState((r) => {
+        if (r.status !== 'auction') return;
+        const latestBid = r.auction.currentBid || 0;
+        const computedBid = latestBid === 0 ? 0.5 : Math.round((latestBid + increment) * 10) / 10;
+        if (computedBid > r.players[state.myPlayerId].budget) return;
+
+        r.auction.currentBid = computedBid;
+        r.auction.highestBidderId = state.myPlayerId;
+        r.auction.passedIds = (r.auction.passedIds || []).filter(id => id !== state.myPlayerId);
+        r.auction.duration = BID_DURATION_MS;
+        r.auction.deadline = Date.now() + BID_DURATION_MS;
+        r.auction.lastEvent = `${me.name} bid €${computedBid.toFixed(1)}M!`;
+      });
+
+      scheduleBotDecision();
+    };
+
+    window.passCurrentPlayer = () => {
+      const room = state.room;
+      if (room.status !== 'auction') return;
+      if (room.auction.highestBidderId === state.myPlayerId) {
+        showToast("You are currently the highest bidder!", "warn");
+        return;
+      }
+      if ((room.auction.passedIds || []).includes(state.myPlayerId)) return;
+
+      syncRoomState((r) => {
+        if (r.status !== 'auction') return;
+        const passed = new Set(r.auction.passedIds || []);
+        passed.add(state.myPlayerId);
+        r.auction.passedIds = Array.from(passed);
+        r.auction.lastEvent = `${r.players[state.myPlayerId].name} passed.`;
+
+        checkInstantClose(r);
+      });
+    };
+
+    function checkInstantClose(r) {
+      const eligible = getEligibleBidders(r);
+      const passedSet = new Set(r.auction.passedIds || []);
+
+      if (!r.auction.highestBidderId && eligible.every(p => passedSet.has(p.id))) {
+        r.auction.deadline = Date.now() - 100;
+        resolveAuctionLot(r);
+        return;
+      }
+
+      if (r.auction.highestBidderId) {
+        const others = eligible.filter(p => p.id !== r.auction.highestBidderId);
+        if (others.every(p => passedSet.has(p.id))) {
+          r.auction.deadline = Date.now() - 100;
+          resolveAuctionLot(r);
+        }
+      }
+    }
+
+    function autoAssignToSquad(playerObj, mysteryPlayerId, price) {
+      playerObj.squad.push({ playerId: mysteryPlayerId, price });
+      autoOptimizeLineup(playerObj, state.room.format);
+    }
+
+    function resolveAuctionLot(r) {
+      if (r.status !== 'auction') return;
+      const currentMysteryId = r.deck[r.currentIndex];
+      const winnerId = r.auction.highestBidderId;
+      const finalPrice = r.auction.currentBid;
+
+      if (winnerId && r.players[winnerId]) {
+        r.players[winnerId].budget = Math.max(0, Math.round((r.players[winnerId].budget - finalPrice) * 10) / 10);
+        autoAssignToSquad(r.players[winnerId], currentMysteryId, finalPrice);
+        r.auction.lastEvent = `SOLD to ${r.players[winnerId].name} for €${finalPrice.toFixed(1)}M!`;
+      } else {
+        r.auction.lastEvent = `PASSED — Nobody wanted this player!`;
+      }
+
+      r.status = 'reveal';
+      r.auction.deadline = Date.now() + 4200;
+    }
+
+    function advanceToNextLot(r) {
+      if (allPlayersFull(r) || r.currentIndex + 1 >= r.deck.length) {
+        // Move to final Squad Lock-In phase so everyone can arrange & lock their XI
+        Object.values(r.players).forEach(p => {
+          autoOptimizeLineup(p, r.format);
+          p.lockedIn = !!p.isBot;
+        });
+        r.status = 'lockin';
+        state.screen = 'lockin';
+        return;
+      }
+
+      r.currentIndex += 1;
+      r.status = 'auction';
+
+      const maxSquad = FORMAT_CONFIGS[r.format].total;
+      const autoPassed = Object.values(r.players)
+        .filter(p => p.squad.length >= maxSquad || p.budget < 0.5)
+        .map(p => p.id);
+
+      r.auction = {
+        currentBid: 0,
+        highestBidderId: null,
+        passedIds: autoPassed,
+        duration: BID_DURATION_MS,
+        deadline: Date.now() + BID_DURATION_MS,
+        lastEvent: 'New Mystery Player! Place your bids.'
+      };
+    }
+
+    window.lockInMySquad = () => {
+      state.selectedSwapTarget = null;
+      syncRoomState((r) => {
+        const me = r.players[state.myPlayerId];
+        if (!me) return;
+        me.lockedIn = true;
+
+        const allLocked = Object.values(r.players).every(p => p.lockedIn);
+        if (allLocked) {
+          r.status = 'judging';
+          state.screen = 'judging';
+          evaluateJudgingRewards(r);
+        }
+      });
+      showToast('Squad locked in! Waiting for remaining managers...', 'success');
+    };
+
+    window.unlockMySquad = () => {
+      syncRoomState((r) => {
+        if (r.status !== 'lockin') return;
+        const me = r.players[state.myPlayerId];
+        if (me) me.lockedIn = false;
+      });
+    };
+
+    window.forceRevealJudging = () => {
+      if (state.room.hostId !== state.myPlayerId) return;
+      syncRoomState((r) => {
+        Object.values(r.players).forEach(p => { p.lockedIn = true; });
+        r.status = 'judging';
+        state.screen = 'judging';
+        evaluateJudgingRewards(r);
+      });
+    };
+
+    // =========================================================================
+    // 12. FINAL JUDGING & RANDOM AVATAR UNLOCK ENGINE
+    // =========================================================================
+    function computeSquadEvaluation(playerObj, formatKey) {
+      const cfg = FORMAT_CONFIGS[formatKey];
+      const slots = cfg.formations[playerObj.formation] || Object.values(cfg.formations)[0];
+      const lineup = playerObj.lineup || {};
+
+      let starterTotal = 0;
+      let totalPenalty = 0;
+      const starterDetails = [];
+      const usedIds = new Set();
+
+      slots.forEach(slot => {
+        const pId = lineup[slot.id];
+        const mp = pId ? MYSTERY_PLAYERS.find(x => x.id === pId) : null;
+        if (mp) {
+          usedIds.add(mp.id);
+          const fit = calculatePositionPenalty(mp, slot);
+          const effectiveOvr = Math.max(40, mp.hiddenOvr + fit.penalty);
+          starterTotal += effectiveOvr;
+          totalPenalty += fit.penalty;
+          starterDetails.push({
+            slotLabel: slot.label,
+            player: mp,
+            baseOvr: mp.hiddenOvr,
+            penalty: fit.penalty,
+            effectiveOvr
+          });
+        } else {
+          starterTotal += 50;
+          starterDetails.push({
+            slotLabel: slot.label,
+            player: null,
+            baseOvr: 50,
+            penalty: 0,
+            effectiveOvr: 50
+          });
+        }
+      });
+
+      const benchPlayers = playerObj.squad
+        .filter(s => !usedIds.has(s.playerId))
+        .map(s => MYSTERY_PLAYERS.find(x => x.id === s.playerId))
+        .filter(Boolean);
+
+    function updateTimerDOM() {
+      const r = state.room;
+      const bar = document.getElementById('auction-timer-bar');
+      const label = document.getElementById('auction-timer-label');
+      if (!bar || !label) return;
+
+      const remaining = Math.max(0, r.auction.deadline - Date.now());
+      const totalDur = r.auction.duration || BID_DURATION_MS;
+      const pct = Math.min(100, (remaining / totalDur) * 100);
+      bar.style.width = `${pct}%`;
+
+      if (r.status === 'reveal') {
+        label.textContent = 'NEXT PLAYER LOADING...';
+        label.className = 'text-xs font-extrabold tracking-wider uppercase text-amber-300';
+        return;
+      }
+
+      if (pct > 45) {
+        label.textContent = 'BIDDING OPEN';
+        label.className = 'text-xs font-extrabold tracking-wider uppercase text-emerald-300';
+        bar.className = 'h-full bg-emerald-500 transition-all duration-150';
+      } else if (pct > 20) {
+        label.textContent = 'GOING ONCE...';
+        label.className = 'text-xs font-black tracking-wider uppercase text-amber-300 animate-urgent';
+        bar.className = 'h-full bg-amber-500 transition-all duration-150';
+      } else if (remaining > 0) {
+        label.textContent = 'GOING TWICE!';
+        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400 animate-urgent';
+        bar.className = 'h-full bg-rose-500 transition-all duration-150';
+      } else {
+        label.textContent = 'GONE! SOLD!';
+        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400';
+      }
+    }
+
+    // =========================================================================
+    // 13. UI RENDERERS
+    // =========================================================================
+    function renderHomeScreen() {
+      const selectedAv = AVATARS.find(a => a.id === state.selectedAvatarId) || AVATARS[0];
+      return `
+        <div class="flex-1 flex flex-col justify-between p-4 sm:p-6 animate-slide-up">
+          <div class="text-center pt-2">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-extrabold uppercase tracking-widest mb-2">
+              <span>⚽</span> Blind Footballer Auction
+            </div>
+            <h1 class="font-display text-4xl sm:text-5xl font-bold uppercase tracking-tight leading-none bg-gradient-to-br from-white via-slate-100 to-emerald-400 bg-clip-text text-transparent">
+              BEGGARS CAN BE CHOOSERS
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-2 max-w-xs mx-auto">
+              €100M budget. Hidden ratings. Bluffs & legends. Outbid 3 friends and build the highest-rated XI.
+            </p>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4 my-4">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+                Manager Name
+              </label>
+              <input
+                type="text"
+                maxlength="16"
+                placeholder="Enter your manager name..."
+                value="${state.playerName}"
+                oninput="state.playerName = this.value"
+                class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700/80 text-white font-bold text-sm focus:outline-none focus:border-emerald-500 transition"
+              />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+    window.finishAuctionEarlyAndJudge = () => {
+      if (state.room.hostId !== state.myPlayerId) return;
+      syncRoomState((r) => {
+        Object.values(r.players).forEach(p => {
+          autoOptimizeLineup(p, r.format);
+          p.lockedIn = !!p.isBot;
+        });
+        r.status = 'lockin';
+        state.screen = 'lockin';
+      });
+    };
+
+    // =========================================================================
+    // 12. FINAL JUDGING & RANDOM AVATAR UNLOCK ENGINE (OVR + TEAMMATE/RIVAL CHEM)
+    // =========================================================================
+    function computeSquadEvaluation(playerObj, formatKey) {
+      const cfg = FORMAT_CONFIGS[formatKey];
+      const slots = cfg.formations[playerObj.formation] || Object.values(cfg.formations)[0];
+      const lineup = playerObj.lineup || {};
+
+      let starterTotal = 0;
+      let totalPenalty = 0;
+      const starterDetails = [];
+      const activeStarters = [];
+      const usedIds = new Set();
+
+      slots.forEach(slot => {
+        const pId = lineup[slot.id];
+        const mp = pId ? MYSTERY_PLAYERS.find(x => x.id === pId) : null;
+        if (mp) {
+          usedIds.add(mp.id);
+          activeStarters.push(mp);
+          const fit = calculatePositionPenalty(mp, slot);
+          const effectiveOvr = Math.max(40, mp.hiddenOvr + fit.penalty);
+          starterTotal += effectiveOvr;
+          totalPenalty += fit.penalty;
+          starterDetails.push({
+            slotLabel: slot.label,
+            player: mp,
+            baseOvr: mp.hiddenOvr,
+            penalty: fit.penalty,
+            effectiveOvr
+          });
+        } else {
+          starterTotal += 50;
+          starterDetails.push({
+            slotLabel: slot.label,
+            player: null,
+            baseOvr: 50,
+            penalty: 0,
+            effectiveOvr: 50
+          });
+        }
+      });
+
+      const benchPlayers = playerObj.squad
+        .filter(s => !usedIds.has(s.playerId))
+        .map(s => MYSTERY_PLAYERS.find(x => x.id === s.playerId))
+        .filter(Boolean);
+
+      const starterAvg = starterTotal / cfg.starters;
+      const benchAvg = benchPlayers.length > 0
+        ? benchPlayers.reduce((acc, b) => acc + b.hiddenOvr, 0) / benchPlayers.length
+        : 65;
+
+      const benchBonus = Math.max(0, (benchAvg - 75) * 0.15);
+      const chem = calculateSquadChemistry(activeStarters);
+      const finalScore = Math.round((starterAvg + benchBonus + chem.chemBonus) * 10) / 10;
+
+      return {
+        starterAvg: Math.round(starterAvg * 10) / 10,
+        benchBonus: Math.round(benchBonus * 10) / 10,
+        chemBonus: chem.chemBonus,
+        teammateLinks: chem.teammateLinks,
+        leagueLinks: chem.leagueLinks,
+        rivalClashes: chem.rivalClashes,
+        chemHighlights: chem.highlights,
+        totalPenalty,
+        finalScore,
+        starterDetails,
+        benchPlayers
+      };
+    }
+
+    function evaluateJudgingRewards(r) {
+      const standings = Object.values(r.players).map(p => ({
+        player: p,
+        eval: computeSquadEvaluation(p, r.format)
+      })).sort((a, b) => b.eval.finalScore - a.eval.finalScore);
+
+      if (standings[0] && standings[0].player.id === state.myPlayerId) {
+        const locked = AVATARS.filter(a => !state.unlockedAvatarIds.includes(a.id));
+        if (locked.length > 0) {
+          const reward = locked[Math.floor(Math.random() * locked.length)];
+          state.unlockedAvatarIds.push(reward.id);
+          saveUnlockedAvatars(state.unlockedAvatarIds);
+          state.lastUnlockedReward = reward;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 13. GAME LOOP, BOT AI & SQUAD INTERACTION HANDLERS
+    // =========================================================================
+    function startGameLoop() {
+      if (state.tickInterval) clearInterval(state.tickInterval);
+      state.tickInterval = setInterval(() => {
+        const r = state.room;
+        if (!r || (r.status !== 'auction' && r.status !== 'reveal')) return;
+
+        updateTimerDOM();
+
+        const isHost = r.hostId === state.myPlayerId;
+        if (isHost && Date.now() >= r.auction.deadline) {
+          if (r.status === 'auction') {
+            syncRoomState((room) => resolveAuctionLot(room));
+          } else if (r.status === 'reveal') {
+            syncRoomState((room) => {
+              advanceToNextLot(room);
+              if (room.status === 'auction') scheduleBotDecision();
+            });
+          }
+        }
+      }, 250);
+    }
+
+    function scheduleBotDecision() {
+      if (state.mode !== 'solo') return;
+      if (state.botTimeout) clearTimeout(state.botTimeout);
+
+      state.botTimeout = setTimeout(() => {
+        const r = state.room;
+        if (!r || r.status !== 'auction') return;
+
+        const maxSquad = FORMAT_CONFIGS[r.format].total;
+        const mp = MYSTERY_PLAYERS.find(p => p.id === r.deck[r.currentIndex]);
+        if (!mp) return;
+
+        const passedSet = new Set(r.auction.passedIds || []);
+        const activeBots = Object.values(r.players).filter(p =>
+          p.isBot &&
+          p.squad.length < maxSquad &&
+          p.budget >= 0.5 &&
+          !passedSet.has(p.id) &&
+          r.auction.highestBidderId !== p.id
+        );
+
+        if (activeBots.length === 0) return;
+
+        const bot = activeBots[Math.floor(Math.random() * activeBots.length)];
+        const currentBid = r.auction.currentBid || 0;
+        const remainingSlots = maxSquad - bot.squad.length;
+        const maxSpendable = Math.max(0.5, bot.budget - (remainingSlots - 1) * 0.5);
+
+        const valuationBase = mp.archetype.includes('BLUFF')
+          ? 16
+          : (mp.hiddenOvr >= 93 ? 28 : (mp.hiddenOvr >= 90 ? 20 : 12));
+        const botMaxWilling = Math.min(maxSpendable, valuationBase + (Math.random() * 8 - 3));
+
+        if (currentBid + 0.5 <= botMaxWilling) {
+          const inc = (botMaxWilling - currentBid > 8 && Math.random() < 0.25) ? 1 : 0.5;
+          const nextBid = currentBid === 0 ? 0.5 : Math.round((currentBid + inc) * 10) / 10;
+
+          syncRoomState((room) => {
+            if (room.status !== 'auction') return;
+            room.auction.currentBid = nextBid;
+            room.auction.highestBidderId = bot.id;
+            room.auction.duration = BID_DURATION_MS;
+            room.auction.deadline = Date.now() + BID_DURATION_MS;
+            room.auction.lastEvent = `${bot.name} bid €${nextBid.toFixed(1)}M!`;
+          });
+          scheduleBotDecision();
+        } else {
+          syncRoomState((room) => {
+            if (room.status !== 'auction') return;
+            const pSet = new Set(room.auction.passedIds || []);
+            pSet.add(bot.id);
+            room.auction.passedIds = Array.from(pSet);
+            room.auction.lastEvent = `${bot.name} passed.`;
+            checkInstantClose(room);
+          });
+          if (state.room.status === 'auction') scheduleBotDecision();
+        }
+      }, 1400 + Math.random() * 1800);
+    }
+
+    window.changeMyFormation = (newFormation) => {
+      state.selectedSwapTarget = null;
+      syncRoomState((r) => {
+        const me = r.players[state.myPlayerId];
+        if (!me) return;
+        me.formation = newFormation;
+        autoOptimizeLineup(me, r.format);
+      });
+    };
+
+    window.autoFitMySquad = () => {
+      state.selectedSwapTarget = null;
+      syncRoomState((r) => {
+        const me = r.players[state.myPlayerId];
+        if (!me) return;
+        autoOptimizeLineup(me, r.format);
+      });
+      showToast('Auto-fitted best positions!', 'success');
+    };
+
+    window.handleSquadTap = (type, id) => {
+      const sel = state.selectedSwapTarget;
+      if (!sel) {
+        state.selectedSwapTarget = { type, id };
+        render();
+        return;
+      }
+
+      if (sel.type === type && sel.id === id) {
+        state.selectedSwapTarget = null;
+        render();
+        return;
+      }
+
+      syncRoomState((r) => {
+        const me = r.players[state.myPlayerId];
+        if (!me) return;
+        const lineup = { ...(me.lineup || {}) };
+
+        if (sel.type === 'slot' && type === 'slot') {
+          const temp = lineup[sel.id];
+          lineup[sel.id] = lineup[id];
+          lineup[id] = temp;
+        } else if (sel.type === 'slot' && type === 'bench') {
+          lineup[sel.id] = id;
+        } else if (sel.type === 'bench' && type === 'slot') {
+          lineup[id] = sel.id;
+        }
+        me.lineup = lineup;
+      });
+
+      state.selectedSwapTarget = null;
+      showToast('Players swapped!', 'info');
+    };
+
+    window.finishAuctionEarlyAndJudge = () => {
+      if (state.room.hostId !== state.myPlayerId) return;
+      syncRoomState((r) => {
+        Object.values(r.players).forEach(p => {
+          autoOptimizeLineup(p, r.format);
+          p.lockedIn = !!p.isBot;
+        });
+        r.status = 'lockin';
+        state.screen = 'lockin';
+      });
+    };
+
+    function updateTimerDOM() {
+      const r = state.room;
+      const bar = document.getElementById('auction-timer-bar');
+      const label = document.getElementById('auction-timer-label');
+      if (!bar || !label) return;
+
+      const remaining = Math.max(0, r.auction.deadline - Date.now());
+      const totalDur = r.auction.duration || BID_DURATION_MS;
+      const pct = Math.min(100, (remaining / totalDur) * 100);
+      bar.style.width = `${pct}%`;
+
+      if (r.status === 'reveal') {
+        label.textContent = 'NEXT PLAYER LOADING...';
+        label.className = 'text-xs font-extrabold tracking-wider uppercase text-amber-300';
+        return;
+      }
+
+      if (pct > 45) {
+        label.textContent = 'BIDDING OPEN';
+        label.className = 'text-xs font-extrabold tracking-wider uppercase text-emerald-300';
+        bar.className = 'h-full bg-emerald-500 transition-all duration-150';
+      } else if (pct > 20) {
+        label.textContent = 'GOING ONCE...';
+        label.className = 'text-xs font-black tracking-wider uppercase text-amber-300 animate-urgent';
+        bar.className = 'h-full bg-amber-500 transition-all duration-150';
+      } else if (remaining > 0) {
+        label.textContent = 'GOING TWICE!';
+        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400 animate-urgent';
+        bar.className = 'h-full bg-rose-500 transition-all duration-150';
+      } else {
+        label.textContent = 'GONE! SOLD!';
+        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400';
+      }
+    }
+
+    // =========================================================================
+    // 14. UI RENDERERS
+    // =========================================================================
+    function renderHomeScreen() {
+      const selectedAv = AVATARS.find(a => a.id === state.selectedAvatarId) || AVATARS[0];
+      return `
+        <div class="flex-1 flex flex-col justify-between p-4 sm:p-6 animate-slide-up">
+          <div class="text-center pt-2">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-extrabold uppercase tracking-widest mb-2">
+              <span>⚽</span> Blind Footballer Auction
+            </div>
+            <h1 class="font-display text-4xl sm:text-5xl font-bold uppercase tracking-tight leading-none bg-gradient-to-br from-white via-slate-100 to-emerald-400 bg-clip-text text-transparent">
+              BEGGARS CAN BE CHOOSERS
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-2 max-w-xs mx-auto">
+              €100M budget. Hidden ratings. Bluffs & legends. Outbid 3 friends and build the highest-rated XI.
+            </p>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4 my-4">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+                Manager Name
+              </label>
+              <input
+                type="text"
+                maxlength="16"
+                placeholder="Enter your manager name..."
+                value="${state.playerName}"
+                oninput="state.playerName = this.value"
+                class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700/80 text-white font-bold text-sm focus:outline-none focus:border-emerald-500 transition"
+              />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Manager Caricature (${state.unlockedAvatarIds.length}/${AVATARS.length} Unlocked)
+                </span>
+                <button
+                  onclick="openAvatarModal('${selectedAv.id}')"
+                  class="text-[11px] font-bold text-amber-400 hover:text-amber-300 underline"
+                >
+                  Inspect Card ↗
+                </button>
+              </div>
+
+              <div class="grid grid-cols-5 gap-2">
+                ${AVATARS.map(av => {
+                  const unlocked = state.unlockedAvatarIds.includes(av.id);
+                  const selected = state.selectedAvatarId === av.id;
+                  return `
+                    <button
+                      onclick="openAvatarModal('${av.id}')"
+                      class="relative flex flex-col items-center p-1.5 rounded-2xl border transition ${
+                        selected
+                          ? 'bg-emerald-500/20 border-emerald-400 ring-2 ring-emerald-400/40'
+                          : (unlocked
+                            ? 'bg-slate-950/80 border-slate-800 hover:border-slate-600'
+                            : 'bg-slate-950/40 border-slate-800/50 opacity-60')
+                      }"
+                    >
+                      <div class="relative">
+                        ${renderCaricatureSVG(av, 'w-11 h-11')}
+                        ${!unlocked ? `
+                          <span class="absolute inset-0 flex items-center justify-center bg-slate-950/75 rounded-full text-xs">🔒</span>
+                        ` : `
+                          <span class="absolute -bottom-1 -right-1 px-1 rounded bg-amber-500 text-slate-950 font-display text-[10px] font-bold leading-tight">
+                            ${av.ovr}
+                          </span>
+                        `}
+                      </div>
+                      <span class="text-[10px] font-bold truncate w-full text-center mt-1 text-slate-300">
+                        ${av.name.split(' ')[0]}
+                      </span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              <p class="text-[10px] text-slate-500 mt-1.5 text-center">
+                Tap any avatar to inspect their FIFA card • Win auctions to unlock Legends!
+              </p>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 pb-2">
+            <button
+              onclick="startSoloMode()"
+              class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-display text-lg font-bold uppercase tracking-wider shadow-lg shadow-emerald-500/25 hover:brightness-110 active:scale-[0.99] transition"
+            >
+              ⚡ Quick Play vs 3 AI Managers
+            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                onclick="createOnlineRoom()"
+                class="py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-display text-sm font-bold uppercase tracking-wider active:scale-[0.99] transition"
+              >
+                🌐 Create Online Room
+              </button>
+
+              <div class="flex rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden">
+                <input
+                  type="text"
+                  maxlength="4"
+                  placeholder="CODE"
+                  value="${state.joinInput}"
+                  oninput="state.joinInput = this.value.toUpperCase()"
+                  class="w-full bg-transparent px-2.5 text-center font-display text-base font-bold uppercase tracking-widest text-white focus:outline-none"
+                />
+                <button
+                  onclick="joinOnlineRoom()"
+                  class="px-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display text-sm font-bold uppercase"
+                >
+                  Join
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLobbyScreen() {
+      const r = state.room;
+      const isHost = r.hostId === state.myPlayerId;
+      const players = Object.values(r.players);
+
+      return `
+        <div class="flex-1 flex flex-col justify-between p-4 sm:p-6 animate-slide-up">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <button onclick="leaveRoom()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">
+                ← Leave
+              </button>
+              <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+                ${state.mode === 'solo' ? 'Solo Practice Lobby' : 'Live Online Lobby'}
+              </span>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 text-center relative overflow-hidden">
+              <span class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Room Invite Code</span>
+              <div class="flex items-center justify-center gap-3 mt-1">
+                <span class="font-display text-5xl font-bold tracking-[0.2em] text-amber-400">${r.code}</span>
+                ${state.mode === 'online' ? `
+                  <button onclick="copyRoomCode()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white">
+                    Copy
+                  </button>
+                ` : ''}
+              </div>
+              <p class="text-xs text-slate-400 mt-1">
+                ${state.mode === 'online' ? 'Up to 4 friends can join using this 4-letter code' : '3 rival AI managers ready in the auction room'}
+              </p>
+            </div>
+
+            <div class="mt-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2.5">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Squad Format</span>
+                <span class="text-[11px] text-slate-400">${isHost ? 'Host Controls' : 'Set by Host'}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                ${Object.entries(FORMAT_CONFIGS).map(([key, cfg]) => {
+                  const active = r.format === key;
+                  return `
+                    <button
+                      onclick="setMatchFormat('${key}')"
+                      ${!isHost ? 'disabled' : ''}
+                      class="p-2.5 rounded-xl border text-center transition ${
+                        active
+                          ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-md'
+                          : 'bg-slate-950/70 border-slate-800 text-slate-400'
+                      }"
+                    >
+                      <div class="font-display text-base font-bold">${cfg.label}</div>
+                      <div class="text-[10px] opacity-80">${cfg.starters} XI + ${cfg.bench} Bench</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <span class="block text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                Managers in Room (${players.length}/4)
+              </span>
+              <div class="space-y-2">
+                ${players.map(p => {
+                  const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[0];
+                  return `
+                    <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-900 border border-slate-800">
+                      <div class="flex items-center gap-3">
+                        <div onclick="openAvatarModal('${av.id}')" class="cursor-pointer">
+                          ${renderCaricatureSVG(av, 'w-11 h-11')}
+                        </div>
+                        <div>
+                          <div class="font-bold text-sm text-white flex items-center gap-1.5">
+                            ${p.name}
+                            ${p.id === r.hostId ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-extrabold">HOST</span>' : ''}
+                            ${p.isBot ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">BOT</span>' : ''}
+                          </div>
+                          <div class="text-[11px] text-slate-400">${av.name} (${av.ovr} OVR)</div>
+                        </div>
+                      </div>
+                      <span class="font-display text-base font-bold text-emerald-400">€100.0M</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4">
+            ${isHost ? `
+              <button
+                onclick="startAuction()"
+                class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-display text-xl font-bold uppercase tracking-wider shadow-xl shadow-emerald-500/25 hover:brightness-110 active:scale-[0.99] transition"
+              >
+                🔨 Start Auction
+              </button>
+            ` : `
+              <div class="w-full py-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-center text-xs font-bold text-slate-400">
+                Waiting for Host to start the auction...
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGameScreen() {
+      const r = state.room;
+      const me = r.players[state.myPlayerId] || Object.values(r.players)[0];
+      const cfg = FORMAT_CONFIGS[r.format];
+      const players = Object.values(r.players);
+
+      return `
+        <div class="flex-1 flex flex-col max-h-screen overflow-hidden">
+          <div class="bg-slate-950 border-b border-slate-800/90 px-3.5 py-2.5 shrink-0 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-extrabold text-amber-400 tracking-wider">
+                ${r.code} • ${cfg.label}
+              </span>
+              <span class="text-xs font-bold text-slate-400">
+                Squad: <strong class="text-white">${me.squad.length}/${cfg.total}</strong>
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-slate-400 font-semibold">Budget:</span>
+              <span class="font-display text-lg font-bold text-emerald-400">€${me.budget.toFixed(1)}M</span>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar pb-2">
+            ${state.activeTab === 'auction'
+              ? renderAuctionTab()
+              : (state.activeTab === 'squad' ? renderSquadTab() : renderManagersTab())}
+          </div>
+
+          <nav class="bg-slate-950 border-t border-slate-800 px-2 py-1.5 shrink-0 grid grid-cols-3 gap-1.5 z-30">
+            <button
+              onclick="state.activeTab = 'auction'; state.selectedSwapTarget = null; render();"
+              class="py-2 rounded-xl flex flex-col items-center justify-center transition ${
+                state.activeTab === 'auction'
+                  ? 'bg-emerald-500 text-slate-950 font-extrabold shadow-md shadow-emerald-500/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900 font-semibold'
+              }"
+            >
+              <span class="text-base leading-none">🔨</span>
+              <span class="font-display text-xs uppercase tracking-wider mt-1">Auction #${r.currentIndex + 1}</span>
+            </button>
+
+            <button
+              onclick="state.activeTab = 'squad'; render();"
+              class="py-2 rounded-xl flex flex-col items-center justify-center transition ${
+                state.activeTab === 'squad'
+                  ? 'bg-emerald-500 text-slate-950 font-extrabold shadow-md shadow-emerald-500/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900 font-semibold'
+              }"
+            >
+              <span class="text-base leading-none">⚽</span>
+              <span class="font-display text-xs uppercase tracking-wider mt-1">Squad (${me.squad.length}/${cfg.total})</span>
+            </button>
+
+            <button
+              onclick="state.activeTab = 'managers'; state.selectedSwapTarget = null; render();"
+              class="py-2 rounded-xl flex flex-col items-center justify-center transition ${
+                state.activeTab === 'managers'
+                  ? 'bg-emerald-500 text-slate-950 font-extrabold shadow-md shadow-emerald-500/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900 font-semibold'
+              }"
+            >
+              <span class="text-base leading-none">👥</span>
+              <span class="font-display text-xs uppercase tracking-wider mt-1">Managers (${players.length})</span>
+            </button>
+          </nav>
+        </div>
+      `;
+    }
+
+    window.toggleManagerRoster = (managerId) => {
+      state.expandedManagerIds[managerId] = !state.expandedManagerIds[managerId];
+      render();
+    };
+
+    function renderAuctionTab() {
+      const r = state.room;
+      const me = r.players[state.myPlayerId] || Object.values(r.players)[0];
+      const mp = MYSTERY_PLAYERS.find(p => p.id === r.deck[r.currentIndex]) || MYSTERY_PLAYERS[0];
+      const maxSquad = FORMAT_CONFIGS[r.format].total;
+
+      const currentBid = r.auction.currentBid || 0;
+      const highestBidder = r.auction.highestBidderId ? r.players[r.auction.highestBidderId] : null;
+      const iPassed = (r.auction.passedIds || []).includes(state.myPlayerId);
+      const isMySquadFull = me.squad.length >= maxSquad;
+      const isReveal = r.status === 'reveal';
+
+      return `
+        <div class="p-3 sm:p-4 flex flex-col justify-between min-h-full space-y-3">
+          <div class="relative rounded-3xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-700/80 p-4 shadow-2xl overflow-hidden">
+            ${isReveal ? `
+              <div class="absolute inset-0 z-20 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center animate-slide-up">
+                <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-widest">
+                  Mystery Player #${r.currentIndex + 1} Revealed
+                </span>
+                <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-3 uppercase tracking-tight">
+                  ${mp.name}
+                </h2>
+                <p class="text-sm font-bold text-emerald-400 mt-1">
+                  ${mp.club} (${mp.season}) • ${mp.pos}
+                </p>
+                <div class="mt-3 px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300">
+                  OVR Rating stays <strong class="text-amber-400">HIDDEN</strong> until final judging!
+                </div>
+                <div class="mt-4 text-sm font-extrabold ${highestBidder ? 'text-emerald-300' : 'text-slate-400'}">
+                  ${highestBidder
+                    ? `🏆 Won by ${highestBidder.name} for €${currentBid.toFixed(1)}M`
+                    : '❌ Unsold — Everyone Passed'}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">
+                  Mystery Player #${r.currentIndex + 1}
+                </span>
+                <h2 class="font-display text-2xl font-bold text-white tracking-wide">
+                  WHO AM I? • ${mp.season}
+                </h2>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex flex-col items-center justify-center">
+                <span class="font-display text-lg font-bold text-emerald-400 leading-none">${mp.pos}</span>
+                <span class="text-[9px] font-bold text-slate-400 uppercase mt-0.5">POS</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
+              <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">League & Age</span>
+                <span class="font-bold text-white">${mp.league} • Age ${mp.age}</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Market Value (${mp.season})</span>
+                <span class="font-bold text-emerald-400">${mp.marketValue}</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 col-span-2 flex items-center justify-between">
+                <div>
+                  <span class="text-[10px] uppercase font-bold text-slate-400 block">Season Output (All Comps)</span>
+                  <span class="font-extrabold text-sm text-white">${mp.stats}</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] uppercase font-bold text-slate-400 block">Last Value Rise</span>
+                  <span class="font-semibold text-slate-300">${mp.lastIncrease}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 space-y-1.5">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Scouting Clues</span>
+              ${mp.clues.map((clue, idx) => `
+                <div class="flex gap-2 p-2 rounded-xl bg-slate-950/80 border border-slate-800/80 text-xs text-slate-200 leading-snug">
+                  <span class="font-display font-bold text-amber-400 shrink-0">#${idx + 1}</span>
+                  <span>${clue}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Highest Bid</span>
+                <span class="font-display text-2xl font-bold text-amber-400">
+                  ${currentBid > 0 ? `€${currentBid.toFixed(1)}M` : 'No Bids Yet (€0.5M min)'}
+                </span>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Leading Bidder</span>
+                <span class="text-sm font-extrabold ${highestBidder ? 'text-white' : 'text-slate-500'}">
+                  ${highestBidder ? highestBidder.name : '—'}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <span id="auction-timer-label" class="text-xs font-extrabold tracking-wider uppercase text-emerald-300">
+                  BIDDING OPEN
+                </span>
+                <span class="text-[10px] text-slate-400 truncate max-w-[55%]">${r.auction.lastEvent}</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
+                <div id="auction-timer-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 100%"></div>
+              </div>
+            </div>
+
+            ${isMySquadFull ? `
+              <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center text-xs font-bold text-emerald-300">
+                Your ${cfg.total}-player squad is complete! Set your formation in the Squad tab.
+              </div>
+            ` : iPassed ? `
+              <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center text-xs font-bold text-slate-400">
+                You passed on this player. Waiting for other managers...
+              </div>
+            ` : `
+              <div class="grid grid-cols-4 gap-1.5 pt-1">
+                <button
+                  onclick="placeBid(0.5)"
+                  ${isReveal ? 'disabled' : ''}
+                  class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-display text-sm font-bold uppercase shadow active:scale-95 transition"
+                >
+                  ${currentBid === 0 ? 'Bid €0.5M' : '+€0.5M'}
+                </button>
+                <button
+                  onclick="placeBid(1)"
+                  ${isReveal || currentBid === 0 ? 'disabled' : ''}
+                  class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-display text-sm font-bold uppercase shadow active:scale-95 transition"
+                >
+                  +€1M
+                </button>
+                <button
+                  onclick="placeBid(5)"
+                  ${isReveal || currentBid === 0 ? 'disabled' : ''}
+                  class="py-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-display text-sm font-bold uppercase shadow active:scale-95 transition"
+                >
+                  +€5M
+                </button>
+                <button
+                  onclick="passCurrentPlayer()"
+                  ${isReveal || r.auction.highestBidderId === state.myPlayerId ? 'disabled' : ''}
+                  class="py-3 rounded-xl bg-rose-600/90 hover:bg-rose-500 disabled:opacity-40 text-white font-display text-sm font-bold uppercase shadow active:scale-95 transition"
+                >
+                  Pass
+                </button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSquadTab() {
+      const r = state.room;
+      const me = r.players[state.myPlayerId] || Object.values(r.players)[0];
+      const cfg = FORMAT_CONFIGS[r.format];
+      const formations = Object.keys(cfg.formations);
+      const slots = cfg.formations[me.formation] || Object.values(cfg.formations)[0];
+      const lineup = me.lineup || {};
+
+      const starterIds = new Set(Object.values(lineup));
+      const benchItems = me.squad.filter(item => !starterIds.has(item.playerId));
+      const isHost = r.hostId === state.myPlayerId;
+      const sel = state.selectedSwapTarget;
+
+      let totalChemPenalty = 0;
+      slots.forEach(s => {
+        const pId = lineup[s.id];
+        if (pId) {
+          const mp = MYSTERY_PLAYERS.find(p => p.id === pId);
+          if (mp) totalChemPenalty += calculatePositionPenalty(mp, s).penalty;
+        }
+      });
+
+      return `
+        <div class="p-3 sm:p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-2xl p-2.5">
+            <div class="flex-1">
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">Formation (${formations.length} Presets)</span>
+              <select
+                onchange="changeMyFormation(this.value)"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-white mt-0.5 focus:outline-none focus:border-emerald-500"
+              >
+                ${formations.map(f => `
+                  <option value="${f}" ${me.formation === f ? 'selected' : ''}>${f}</option>
+                `).join('')}
+              </select>
+            </div>
+            <div class="flex flex-col items-end gap-1">
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${
+                totalChemPenalty === 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+              }">
+                Pos Penalty: ${totalChemPenalty === 0 ? '0 (Optimal)' : `${totalChemPenalty} OVR`}
+              </span>
+              <button
+                onclick="autoFitMySquad()"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-amber-300 active:scale-95 transition"
+              >
+                ✨ Auto-Best Fit
+              </button>
+            </div>
+          </div>
+
+          <div class="text-center text-[11px] font-semibold ${sel ? 'text-amber-300 animate-pulse' : 'text-slate-400'}">
+            ${sel
+              ? '🔄 Player selected! Now tap any pitch slot or bench player to swap.'
+              : 'Tap any starter or bench player, then tap another to swap positions'}
+          </div>
+
+          <div class="relative w-full aspect-[4/4.3] rounded-3xl pitch-surface border-2 border-emerald-400/30 overflow-hidden shadow-2xl">
+            <div class="absolute inset-3 border border-white/25 rounded-xl pointer-events-none"></div>
+            <div class="absolute top-1/2 left-3 right-3 h-px bg-white/25 pointer-events-none"></div>
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full border border-white/25 pointer-events-none"></div>
+            <div class="absolute top-3 left-1/2 -translate-x-1/2 w-32 h-12 border border-t-0 border-white/25 pointer-events-none"></div>
+            <div class="absolute bottom-3 left-1/2 -translate-x-1/2 w-32 h-12 border border-b-0 border-white/25 pointer-events-none"></div>
+
+            ${slots.map(slot => {
+              const pId = lineup[slot.id];
+              const mp = pId ? MYSTERY_PLAYERS.find(p => p.id === pId) : null;
+              const fit = mp ? calculatePositionPenalty(mp, slot) : null;
+              const isSelected = sel && sel.type === 'slot' && sel.id === slot.id;
+
+              const nodeBorder = isSelected
+                ? 'border-amber-300 ring-4 ring-amber-400/40 bg-amber-950/90 scale-110'
+                : (!mp
+                  ? 'border-dashed border-white/50 bg-slate-950/60'
+                  : (fit.status === 'natural'
+                    ? 'border-emerald-400 bg-slate-950/95 shadow-lg shadow-emerald-950'
+                    : (fit.status === 'secondary'
+                      ? 'border-amber-400 bg-slate-950/95'
+                      : 'border-rose-500 bg-slate-950/95')));
+
+              return `
+                <button
+                  onclick="handleSquadTap('slot', '${slot.id}')"
+                  style="left: ${slot.x}%; top: ${slot.y}%;"
+                  class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group transition z-10"
+                >
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border-2 ${nodeBorder} flex flex-col items-center justify-center relative transition-transform">
+                    ${mp ? `
+                      <span class="font-display text-xs font-bold text-emerald-400 leading-none">${mp.pos}</span>
+                      <span class="text-[9px] font-extrabold text-slate-300 mt-0.5">${slot.label}</span>
+                      ${fit.penalty < 0 ? `
+                        <span class="absolute -top-2 -right-2 px-1 rounded ${fit.penalty <= -8 ? 'bg-rose-600' : 'bg-amber-600'} text-white text-[9px] font-black shadow">
+                          ${fit.penalty}
+                        </span>
+                      ` : `
+                        <span class="absolute -top-2 -right-2 px-1 rounded bg-emerald-600 text-white text-[8px] font-black shadow">
+                          ✓
+                        </span>
+                      `}
+                    ` : `
+                      <span class="text-xs font-extrabold text-white/75">+</span>
+                    `}
+                  </div>
+                  <span class="mt-1 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white max-w-[76px] truncate">
+                    ${mp ? mp.name.split(' ').pop() : slot.label}
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                Bench Slots (${benchItems.length}/${cfg.bench})
+              </span>
+              <span class="text-[10px] text-slate-400">Tap bench player to swap into XI</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              ${Array.from({ length: cfg.bench }).map((_, idx) => {
+                const item = benchItems[idx];
+                const mp = item ? MYSTERY_PLAYERS.find(p => p.id === item.playerId) : null;
+                if (!mp) {
+                  return `
+                    <div class="p-2.5 rounded-xl bg-slate-950/50 border border-dashed border-slate-800 flex flex-col items-center justify-center text-center min-h-[58px]">
+                      <span class="text-[10px] font-bold text-slate-600 uppercase">Bench #${idx + 1}</span>
+                      <span class="text-[9px] text-slate-700">Empty</span>
+                    </div>
+                  `;
+                }
+                const isSelected = sel && sel.type === 'bench' && sel.id === mp.id;
+                return `
+                  <button
+                    onclick="handleSquadTap('bench', '${mp.id}')"
+                    class="p-2.5 rounded-xl border text-left transition flex items-center justify-between ${
+                      isSelected
+                        ? 'bg-amber-500/20 border-amber-400 ring-2 ring-amber-400/40'
+                        : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+                    }"
+                  >
+                    <div class="min-w-0 pr-1">
+                      <div class="text-xs font-bold text-white truncate">${mp.name}</div>
+                      <div class="text-[10px] text-slate-400 truncate">${mp.altPos?.length ? `${mp.pos} / ${mp.altPos.join(',')}` : mp.pos}</div>
+                    </div>
+                    <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-display text-xs font-bold text-emerald-400 shrink-0">
+                      ${mp.pos}
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          ${isHost && me.squad.length > 0 ? `
+            <button
+              onclick="finishAuctionEarlyAndJudge()"
+              class="w-full py-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 font-display text-sm font-bold uppercase tracking-wider transition"
+            >
+              🔒 Proceed to Final Lock-In & Judging
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderManagersTab() {
+      const r = state.room;
+      const cfg = FORMAT_CONFIGS[r.format];
+      const players = Object.values(r.players);
+
+      return `
+        <div class="p-3 sm:p-4 space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+              Room Managers (${players.length}/4)
+            </span>
+            <span class="text-[11px] text-slate-400">Tap a manager to view signed players</span>
+          </div>
+
+          ${players.map(p => {
+            const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[0];
+            const isLeading = r.auction.highestBidderId === p.id && r.auction.currentBid > 0;
+            const hasPassed = (r.auction.passedIds || []).includes(p.id);
+            const isFull = p.squad.length >= cfg.total;
+            const spent = Math.round((100 - p.budget) * 10) / 10;
+            const expanded = !!state.expandedManagerIds[p.id];
+
+            return `
+              <div class="rounded-2xl bg-slate-900 border ${isLeading ? 'border-amber-400/70' : 'border-slate-800'} overflow-hidden transition">
+                <button
+                  onclick="toggleManagerRoster('${p.id}')"
+                  class="w-full p-3.5 flex items-center justify-between text-left hover:bg-slate-800/40 transition"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    ${renderCaricatureSVG(av, 'w-12 h-12 shrink-0')}
+                    <div class="min-w-0">
+                      <div class="font-bold text-sm text-white flex items-center gap-1.5 truncate">
+                        <span class="truncate">${p.name}</span>
+                        ${p.id === state.myPlayerId ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-extrabold">YOU</span>' : ''}
+                        ${p.isBot ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">BOT</span>' : ''}
+                      </div>
+                      <div class="flex items-center gap-2 mt-1">
+                        <span class="text-[11px] font-bold text-slate-300">
+                          Signed: <strong class="text-white">${p.squad.length}/${cfg.total}</strong>
+                        </span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded font-extrabold ${
+                          isFull
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : (isLeading
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : (hasPassed ? 'bg-rose-500/15 text-rose-300' : 'bg-slate-800 text-slate-400'))
+                        }">
+                          ${isFull ? 'Squad Full' : (isLeading ? 'Leading Bid' : (hasPassed ? 'Passed' : 'Active'))}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="text-right shrink-0 pl-2">
+                    <div class="font-display text-xl font-bold text-emerald-400">€${p.budget.toFixed(1)}M</div>
+                    <div class="text-[10px] text-slate-400">Spent €${spent.toFixed(1)}M ${expanded ? '▲' : '▼'}</div>
+                  </div>
+                </button>
+
+                ${expanded ? `
+                  <div class="border-t border-slate-800/90 bg-slate-950/70 p-3 space-y-1.5">
+                    ${p.squad.length === 0 ? `
+                      <div class="text-center text-xs text-slate-500 py-2">No players signed yet.</div>
+                    ` : p.squad.map(item => {
+                      const mp = MYSTERY_PLAYERS.find(x => x.id === item.playerId);
+                      if (!mp) return '';
+                      return `
+                        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800/80 text-xs">
+                          <div class="flex items-center gap-2 min-w-0 pr-2">
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-display font-bold text-[11px] shrink-0">
+                              ${mp.pos}
+                            </span>
+                            <div class="truncate">
+                              <div class="font-bold text-white truncate">${mp.name}</div>
+                              <div class="text-[10px] text-slate-400 truncate">${mp.club} • ${mp.season}</div>
+                            </div>
+                          </div>
+                          <div class="text-right shrink-0">
+                            <div class="font-display font-bold text-amber-400">€${item.price.toFixed(1)}M</div>
+                            <div class="text-[9px] font-bold text-slate-500">? OVR</div>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderLockInScreen() {
+      const r = state.room;
+      const me = r.players[state.myPlayerId] || Object.values(r.players)[0];
+      const players = Object.values(r.players);
+      const isHost = r.hostId === state.myPlayerId;
+      const lockedCount = players.filter(p => p.lockedIn).length;
+
+      return `
+        <div class="flex-1 flex flex-col max-h-screen overflow-hidden">
+          <div class="bg-slate-950 border-b border-slate-800 px-4 py-3 shrink-0 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Auction Complete</span>
+              <h1 class="font-display text-xl font-bold text-white uppercase">Final Lineup Lock-In</h1>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-extrabold text-emerald-300">
+              ${lockedCount}/${players.length} Locked
+            </span>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar">
+            <div class="px-3 pt-3">
+              <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase">
+                  <span>Manager Lock-In Status</span>
+                  <span>Teammates = +Chem • Rivals = -Chem</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${players.map(p => `
+                    <div class="px-2.5 py-1.5 rounded-xl bg-slate-950 border ${p.lockedIn ? 'border-emerald-500/40' : 'border-slate-800'} flex items-center justify-between text-xs">
+                      <span class="font-bold text-white truncate pr-1">${p.name}</span>
+                      <span class="text-[10px] font-extrabold ${p.lockedIn ? 'text-emerald-400' : 'text-amber-400'}">
+                        ${p.lockedIn ? '🔒 LOCKED' : '⏳ Editing'}
+                      </span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            ${renderSquadTab()}
+          </div>
+
+          <div class="bg-slate-950 border-t border-slate-800 p-3 shrink-0 space-y-2">
+            ${!me.lockedIn ? `
+              <button
+                onclick="lockInMySquad()"
+                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-display text-lg font-bold uppercase tracking-wider shadow-lg shadow-emerald-500/25 active:scale-[0.99] transition"
+              >
+                🔒 Lock In Final Squad
+              </button>
+            ` : `
+              <div class="flex items-center gap-2">
+                <div class="flex-1 py-3 px-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-center text-xs font-extrabold text-emerald-300">
+                  ✓ Squad Locked! Waiting for others (${lockedCount}/${players.length})
+                </div>
+                <button
+                  onclick="unlockMySquad()"
+                  class="py-3 px-3.5 rounded-2xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300"
+                >
+                  Edit
+                </button>
+              </div>
+            `}
+
+            ${isHost && lockedCount < players.length ? `
+              <button
+                onclick="forceRevealJudging()"
+                class="w-full py-2 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-bold text-slate-400 hover:text-amber-300"
+              >
+                Host Override: Reveal Winner Now
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderJudgingScreen() {
+      const r = state.room;
+      const standings = Object.values(r.players).map(p => ({
+        player: p,
+        eval: computeSquadEvaluation(p, r.format)
+      })).sort((a, b) => b.eval.finalScore - a.eval.finalScore);
+
+      const champion = standings[0];
+
+      return `
+        <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 animate-slide-up">
+          <div class="text-center pt-2">
+            <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-widest">
+              Final Judging & Rating Reveal
+            </span>
+            <h1 class="font-display text-3xl sm:text-4xl font-bold text-white uppercase mt-2">
+              🏆 ${champion.player.name} Wins!
+            </h1>
+            <p class="text-xs text-slate-400 mt-1">
+              Total Effective OVR + Teammate/League/Rivalry Chemistry
+            </p>
+          </div>
+
+          ${state.lastUnlockedReward ? `
+            <div class="p-4 rounded-3xl fut-card-icon text-slate-950 flex items-center justify-between shadow-xl">
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-widest bg-black/20 px-2 py-0.5 rounded-full">
+                  New Avatar Unlocked!
+                </span>
+                <h3 class="font-display text-2xl font-bold uppercase mt-1">${state.lastUnlockedReward.name}</h3>
+                <p class="text-xs font-extrabold">${state.lastUnlockedReward.ovr} OVR • ${state.lastUnlockedReward.pos}</p>
+              </div>
+              ${renderCaricatureSVG(state.lastUnlockedReward, 'w-16 h-16')}
+            </div>
+          ` : ''}
+
+          <div class="space-y-3">
+            ${standings.map((entry, idx) => {
+              const av = AVATARS.find(a => a.id === entry.player.avatarId) || AVATARS[0];
+              return `
+                <div class="rounded-3xl bg-slate-900 border ${idx === 0 ? 'border-amber-400 shadow-lg shadow-amber-500/15' : 'border-slate-800'} p-4">
+                  <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <div class="flex items-center gap-3">
+                      <span class="font-display text-2xl font-bold ${idx === 0 ? 'text-amber-400' : 'text-slate-500'}">
+                        #${idx + 1}
+                      </span>
+                      ${renderCaricatureSVG(av, 'w-11 h-11')}
+                      <div>
+                        <div class="font-bold text-base text-white">${entry.player.name}</div>
+                        <div class="text-[11px] text-slate-400">
+                          XI OVR: <strong class="text-white">${entry.eval.starterAvg}</strong> • Chem: <strong class="${entry.eval.chemBonus >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${entry.eval.chemBonus >= 0 ? `+${entry.eval.chemBonus}` : entry.eval.chemBonus}</strong> • Bench: <strong class="text-sky-400">+${entry.eval.benchBonus}</strong>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="text-right">
+                      <span class="text-[10px] uppercase font-bold text-slate-400 block">Total Score</span>
+                      <span class="font-display text-3xl font-bold text-emerald-400">${entry.eval.finalScore}</span>
+                    </div>
+                  </div>
+
+                  <div class="mt-2.5 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      🤝 ${entry.eval.teammateLinks} Teammate Links
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                      🌍 ${entry.eval.leagueLinks} Same-League Links
+                    </span>
+                    <span class="px-2 py-0.5 rounded ${entry.eval.rivalClashes > 0 ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-slate-800 text-slate-400'}">
+                      ⚔️ ${entry.eval.rivalClashes} Rival Clashes
+                    </span>
+                  </div>
+
+                  ${entry.eval.chemHighlights.length > 0 ? `
+                    <div class="mt-2 flex flex-wrap gap-1">
+                      ${entry.eval.chemHighlights.map(h => `
+                        <span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                          ${h.text}
+                        </span>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+
+                  <div class="mt-3 grid grid-cols-2 gap-1.5">
+                    ${entry.eval.starterDetails.map(sd => `
+                      <div class="px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800/80 flex items-center justify-between text-xs">
+                        <div class="truncate pr-1">
+                          <span class="text-[10px] font-extrabold text-slate-400 mr-1">${sd.slotLabel}</span>
+                          <span class="font-semibold text-slate-200">${sd.player ? sd.player.name : 'Empty Slot'}</span>
+                        </div>
+                        <span class="font-display font-bold shrink-0 ${
+                          sd.penalty < 0 ? 'text-rose-400' : (sd.effectiveOvr >= 90 ? 'text-amber-400' : 'text-emerald-400')
+                        }">
+                          ${sd.effectiveOvr}${sd.penalty < 0 ? ` (${sd.penalty})` : ''}
+                        </span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <button
+            onclick="state.lastUnlockedReward = null; leaveRoom();"
+            class="w-full py-4 rounded-2xl bg-emerald-500 text-slate-950 font-display text-lg font-bold uppercase tracking-wider shadow-lg active:scale-95 transition"
+          >
+            Back to Home & Equip Avatars
+          </button>
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('app');
+      if (!root) return;
+
+      if (state.screen === 'home') {
+        root.innerHTML = renderHomeScreen();
+      } else if (state.screen === 'lobby') {
+        root.innerHTML = renderLobbyScreen();
+      } else if (state.screen === 'lockin') {
+        root.innerHTML = renderLockInScreen();
+      } else if (state.screen === 'judging') {
+        root.innerHTML = renderJudgingScreen();
+      } else {
+        root.innerHTML = renderGameScreen();
+        updateTimerDOM();
+      }
+    }
+
+    // Boot
+    window.state = state;
+    window.render = render;
+    render();
+  </script>
+</body>
+</html>
