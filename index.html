@@ -59,6 +59,12 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Hide Netlify floating preview badge if injected */
+    [data-netlify-deploy-id], #netlify-identity-widget, iframe[src*="netlify"] {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
@@ -84,8 +90,9 @@
     // 1. NETLIFY BUILT-IN MULTIPLAYER & CORE CONFIG
     // =========================================================================
     let pollInterval = null;
+    let lastRenderedHash = '';
     const API_URL = "/.netlify/functions/room";
-    const BID_DURATION_MS = 15000;
+    const BID_DURATION_MS = 20000;
 
     function getOrCreatePlayerId() {
       try {
@@ -565,6 +572,28 @@
         ]
       },
       {
+        id: 'dinho_06', name: 'Ronaldinho', club: 'FC Barcelona', season: '2005–06',
+        pos: 'LW', altPos: ['CAM', 'LM'], age: 25, league: 'La Liga',
+        stats: '26 Goals | 24 Assists', marketValue: '€70.0M', lastIncrease: 'January 2006',
+        hiddenOvr: 95, archetype: 'Legend',
+        clues: [
+          'Received a standing ovation from Real Madrid fans at the Santiago Bernabéu after scoring twice.',
+          'Won La Liga and the Champions League in Paris as the reigning Ballon d\'Or holder.',
+          'Famous for no-look passes, elasticos, and infectious joy.'
+        ]
+      },
+      {
+        id: 'neymar_15', name: 'Neymar Jr', club: 'FC Barcelona', season: '2014–15',
+        pos: 'LW', altPos: ['CAM', 'ST'], age: 23, league: 'La Liga',
+        stats: '39 Goals | 10 Assists', marketValue: '€80.0M', lastIncrease: 'January 2015',
+        hiddenOvr: 93, archetype: 'Legend',
+        clues: [
+          'Scored in both legs of the quarter-finals, semi-finals, and the Champions League Final in Berlin.',
+          'Completed the famous "MSN" attacking trident in a Continental Treble.',
+          'Finished 3rd in the 2015 Ballon d\'Or behind Messi and Ronaldo.'
+        ]
+      },
+      {
         id: 'suarez_14', name: 'Luis Suárez', club: 'Liverpool', season: '2013–14',
         pos: 'ST', altPos: ['CF', 'RW'], age: 27, league: 'Premier League',
         stats: '31 Goals | 17 Assists', marketValue: '€52.0M', lastIncrease: 'January 2014',
@@ -573,6 +602,39 @@
           'Missed the first 5 league matches through suspension yet still won the Golden Boot without taking a single penalty.',
           'Scored 4 sensational goals in one match against Norwich City.',
           'Formed the deadly "SAS" strike partnership in a narrow title race.'
+        ]
+      },
+      {
+        id: 'benzema_22', name: 'Karim Benzema', club: 'Real Madrid', season: '2021–22',
+        pos: 'ST', altPos: ['CF'], age: 34, league: 'La Liga',
+        stats: '44 Goals | 15 Assists', marketValue: '€30.0M', lastIncrease: 'March 2022',
+        hiddenOvr: 94, archetype: 'Legend',
+        clues: [
+          'Scored back-to-back Champions League knockout hat-tricks against PSG and Chelsea.',
+          'Won La Liga, the Champions League, and the 2022 Ballon d\'Or at age 34.',
+          'Wore a signature hand bandage throughout his greatest individual campaign.'
+        ]
+      },
+      {
+        id: 'rooney_10', name: 'Wayne Rooney', club: 'Manchester United', season: '2009–10',
+        pos: 'ST', altPos: ['CF', 'CAM'], age: 24, league: 'Premier League',
+        stats: '34 Goals | 7 Assists', marketValue: '€53.0M', lastIncrease: 'January 2010',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Stepped up as the sole focal point after Cristiano Ronaldo left for Spain.',
+          'Won both PFA Players\' Player of the Year and FWA Footballer of the Year.',
+          'Scored 4 goals in a single league game against Hull City.'
+        ]
+      },
+      {
+        id: 'drogba_10', name: 'Didier Drogba', club: 'Chelsea', season: '2009–10',
+        pos: 'ST', altPos: [], age: 32, league: 'Premier League',
+        stats: '37 Goals | 16 Assists', marketValue: '€32.0M', lastIncrease: 'January 2010',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Won the Premier League Golden Boot with 29 league goals, including a final-day hat-trick in an 8-0 win.',
+          'Scored the winning free-kick in the FA Cup Final to complete a domestic double.',
+          'Bully of centre-backs who thrived in Wembley finals.'
         ]
       },
       {
@@ -617,6 +679,39 @@
           'Finished as top scorer in the league, domestic cup, and Champions League in a sextuple-winning campaign.',
           'Scored 4 goals in 14 minutes away at Red Star Belgrade.',
           'Was widely expected to win the 2020 Ballon d\'Or before the ceremony was cancelled.'
+        ]
+      },
+      {
+        id: 'robben_13', name: 'Arjen Robben', club: 'Bayern Munich', season: '2012–13',
+        pos: 'RW', altPos: ['RM', 'LW'], age: 29, league: 'Bundesliga',
+        stats: '13 Goals | 13 Assists', marketValue: '€24.0M', lastIncrease: 'January 2013',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Scored the 89th-minute Wembley winner in the Champions League Final after cutting inside onto his left foot.',
+          'Formed the legendary "Robbery" wing partnership in a Treble-winning season.',
+          'Everybody knew he would cut inside onto his left foot, yet nobody could stop it.'
+        ]
+      },
+      {
+        id: 'vini_24', name: 'Vinícius Júnior', club: 'Real Madrid', season: '2023–24',
+        pos: 'LW', altPos: ['LM', 'ST'], age: 23, league: 'La Liga',
+        stats: '24 Goals | 11 Assists', marketValue: '€180.0M', lastIncrease: 'March 2024',
+        hiddenOvr: 92, archetype: 'Modern Star',
+        clues: [
+          'Scored a first-half hat-trick in the Spanish Super Cup Final and netted in the Champions League Final at Wembley.',
+          'Won FIFA The Best Men\'s Player and finished runner-up in the 2024 Ballon d\'Or.',
+          'Tormented full-backs with relentless 1v1 dribbles down the left.'
+        ]
+      },
+      {
+        id: 'firmino_18', name: 'Roberto Firmino', club: 'Liverpool', season: '2017–18',
+        pos: 'CF', altPos: ['ST', 'CAM'], age: 26, league: 'Premier League',
+        stats: '27 Goals | 17 Assists', marketValue: '€70.0M', lastIncrease: 'March 2018',
+        hiddenOvr: 89, archetype: 'Hidden Gem (False 9 Glue)',
+        clues: [
+          'Scored 10 Champions League goals while acting as the selfless pressing False 9 between Salah and Mané.',
+          'Famous for no-look tap-ins, kung-fu kick celebrations, and dazzling white teeth.',
+          'Completed more tackles in the final third than almost any forward in Europe.'
         ]
       },
       {
@@ -674,6 +769,17 @@
           'Formed the highest-scoring strike duo in Bundesliga history alongside Edin Džeko.'
         ]
       },
+      {
+        id: 'zaki_09', name: 'Amr Zaki', club: 'Wigan Athletic', season: '2008–09',
+        pos: 'ST', altPos: [], age: 25, league: 'Premier League',
+        stats: '11 Goals | 2 Assists', marketValue: '€9.0M', lastIncrease: 'November 2008',
+        hiddenOvr: 77, archetype: 'BLUFF (Half-Season Wonder)',
+        clues: [
+          'Led the Premier League scoring charts ahead of Torres and Rooney by October with 7 goals in 8 games.',
+          'Scored a sensational overhead bicycle kick at Anfield against Liverpool.',
+          'Fell out with manager Steve Bruce after returning late from international duty and never scored again.'
+        ]
+      },
 
       // --- MIDFIELDERS (CDM / CM / CAM / LM / RM) ---
       {
@@ -696,6 +802,50 @@
           'Finished as Champions League top scorer with 10 goals from attacking midfield.',
           'Made two Manchester United defenders collide at Old Trafford with a famous head-flick.',
           'Won the 2007 Ballon d\'Or—the last player to win it before the Messi-Ronaldo decade.'
+        ]
+      },
+      {
+        id: 'xavi_11', name: 'Xavi Hernández', club: 'FC Barcelona', season: '2010–11',
+        pos: 'CM', altPos: ['CAM', 'CDM'], age: 31, league: 'La Liga',
+        stats: '5 Goals | 15 Assists', marketValue: '€45.0M', lastIncrease: 'January 2011',
+        hiddenOvr: 95, archetype: 'Legend',
+        clues: [
+          'Completed 148 passes in a single Champions League Final against Manchester United at Wembley.',
+          'Dictated tiki-taka tempo with 360-degree scanning and metronomic precision.',
+          'Finished 3rd in the Ballon d\'Or for three consecutive years around this peak.'
+        ]
+      },
+      {
+        id: 'iniesta_12', name: 'Andrés Iniesta', club: 'FC Barcelona', season: '2011–12',
+        pos: 'CM', altPos: ['LW', 'CAM'], age: 27, league: 'La Liga',
+        stats: '8 Goals | 12 Assists', marketValue: '€65.0M', lastIncrease: 'January 2012',
+        hiddenOvr: 95, archetype: 'Legend',
+        clues: [
+          'Named UEFA Best Player in Europe and Euro 2012 Player of the Tournament.',
+          'Famous for La Croqueta dribbles that glided effortlessly out of triple-team pressure.',
+          'Partnered Xavi and Busquets in midfield.'
+        ]
+      },
+      {
+        id: 'gerrard_09', name: 'Steven Gerrard', club: 'Liverpool', season: '2008–09',
+        pos: 'CAM', altPos: ['CM', 'RM'], age: 28, league: 'Premier League',
+        stats: '24 Goals | 13 Assists', marketValue: '€42.0M', lastIncrease: 'January 2009',
+        hiddenOvr: 93, archetype: 'Legend',
+        clues: [
+          'Formed an iconic telepathic partnership playing right behind Fernando Torres.',
+          'Won the FWA Footballer of the Year and scored in a 4-1 demolition at Old Trafford.',
+          'Renowned for thunderous 30-yard half-volleys and hollywood diagonal passes.'
+        ]
+      },
+      {
+        id: 'lampard_10', name: 'Frank Lampard', club: 'Chelsea', season: '2009–10',
+        pos: 'CM', altPos: ['CAM'], age: 31, league: 'Premier League',
+        stats: '27 Goals | 18 Assists', marketValue: '€35.0M', lastIncrease: 'January 2010',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Scored 22 Premier League goals and 14 assists from central midfield in a Double-winning campaign.',
+          'Netted 4 goals in a single league game against Aston Villa.',
+          'All-time record goalscorer for his London club despite playing in midfield.'
         ]
       },
       {
@@ -877,6 +1027,28 @@
         ]
       },
       {
+        id: 'ferdinand_08', name: 'Rio Ferdinand', club: 'Manchester United', season: '2007–08',
+        pos: 'CB', altPos: [], age: 29, league: 'Premier League',
+        stats: '3 Goals | 1 Assist | 25 Clean Sheets', marketValue: '€32.0M', lastIncrease: 'January 2008',
+        hiddenOvr: 91, archetype: 'Hidden Gem (Low G/A, Elite OVR)',
+        clues: [
+          'Formed an impenetrable centre-back partnership with Nemanja Vidić in a Double-winning season.',
+          'Captained his side in the rainy Champions League Final in Moscow.',
+          'Glided out from the back with Rolls-Royce composure and zero fouls.'
+        ]
+      },
+      {
+        id: 'alves_11', name: 'Dani Alves', club: 'FC Barcelona', season: '2010–11',
+        pos: 'RB', altPos: ['RWB', 'RM'], age: 28, league: 'La Liga',
+        stats: '4 Goals | 21 Assists | 24 Clean Sheets', marketValue: '€35.0M', lastIncrease: 'January 2011',
+        hiddenOvr: 92, archetype: 'Legend',
+        clues: [
+          'Registered 21 assists from right-back while overlapping Lionel Messi on the right flank.',
+          'Won La Liga and the Champions League at Wembley.',
+          'Regarded as the most decorated right-back in football history.'
+        ]
+      },
+      {
         id: 'lahm_14', name: 'Philipp Lahm', club: 'Bayern Munich', season: '2013–14',
         pos: 'RB', altPos: ['CDM', 'LB'], age: 30, league: 'Bundesliga',
         stats: '1 Goal | 8 Assists | 24 Clean Sheets', marketValue: '€30.0M', lastIncrease: 'October 2013',
@@ -896,6 +1068,17 @@
           'Provided the decisive extra-time assist against Bayern Munich and a Champions League Final assist in Cardiff.',
           'Played almost like a left-winger with outrageous first-touch control.',
           'Won a La Liga and Champions League double.'
+        ]
+      },
+      {
+        id: 'cole_05', name: 'Ashley Cole', club: 'Arsenal', season: '2004–05',
+        pos: 'LB', altPos: ['LWB'], age: 24, league: 'Premier League',
+        stats: '2 Goals | 6 Assists | 16 Clean Sheets', marketValue: '€24.0M', lastIncrease: 'January 2005',
+        hiddenOvr: 90, archetype: 'Hidden Gem (Elite Full-Back)',
+        clues: [
+          'Pocketed prime Cristiano Ronaldo in multiple high-stakes clashes for both club and country.',
+          'Combined relentless overlapping stamina with last-ditch goal-line clearances.',
+          'Named in the PFA Team of the Year and won the FA Cup.'
         ]
       },
       {
@@ -978,6 +1161,17 @@
         ]
       },
       {
+        id: 'vds_09', name: 'Edwin van der Sar', club: 'Manchester United', season: '2008–09',
+        pos: 'GK', altPos: [], age: 38, league: 'Premier League',
+        stats: '0 Goals | 0 Assists | 25 Clean Sheets', marketValue: '€5.0M', lastIncrease: 'January 2009',
+        hiddenOvr: 92, archetype: 'Hidden Gem (Low Value, Icon OVR)',
+        clues: [
+          'Set an all-time world record of 1,311 consecutive league minutes without conceding a single goal at age 38.',
+          'Won the Premier League Golden Glove with 21 league clean sheets.',
+          'Commanded his penalty box with calm distribution and massive reach.'
+        ]
+      },
+      {
         id: 'courtois_22', name: 'Thibaut Courtois', club: 'Real Madrid', season: '2021–22',
         pos: 'GK', altPos: [], age: 30, league: 'La Liga',
         stats: '0 Goals | 0 Assists | 22 Clean Sheets', marketValue: '€60.0M', lastIncrease: 'December 2021',
@@ -1024,7 +1218,123 @@
     ];
 
     // =========================================================================
-    // 5. GLOBAL STATE & TOAST ALERTS
+    // 5. CLUB CHEMISTRY, TEAMMATES & RIVALRY GRAPH ENGINE
+    // =========================================================================
+    function normalizeClub(clubStr) {
+      if (!clubStr) return '';
+      if (clubStr.includes('Barcelona')) return 'FC Barcelona';
+      if (clubStr.includes('Real Madrid')) return 'Real Madrid';
+      if (clubStr.includes('Liverpool')) return 'Liverpool';
+      if (clubStr.includes('Manchester City')) return 'Manchester City';
+      if (clubStr.includes('Manchester United')) return 'Manchester United';
+      if (clubStr.includes('Chelsea')) return 'Chelsea';
+      if (clubStr.includes('Arsenal')) return 'Arsenal';
+      if (clubStr.includes('Tottenham')) return 'Tottenham Hotspur';
+      if (clubStr.includes('AC Milan')) return 'AC Milan';
+      if (clubStr.includes('Inter Milan')) return 'Inter Milan';
+      if (clubStr.includes('Juventus')) return 'Juventus';
+      if (clubStr.includes('Bayern Munich')) return 'Bayern Munich';
+      return clubStr;
+    }
+
+    // Known real-life club/national teammates across cards for strong chemistry links
+    const KNOWN_TEAMMATE_PAIRS = new Set([
+      'messi_12|xavi_11', 'messi_12|iniesta_12', 'messi_12|busquets_11', 'messi_12|alves_11',
+      'messi_12|dinho_06', 'messi_12|neymar_15', 'messi_12|suarez_14', 'messi_12|mbappe_22',
+      'xavi_11|iniesta_12', 'xavi_11|busquets_11', 'xavi_11|alves_11', 'xavi_11|casillas_10', 'xavi_11|ramos_14',
+      'iniesta_12|busquets_11', 'iniesta_12|alves_11', 'iniesta_12|casillas_10', 'iniesta_12|ramos_14',
+      'busquets_11|alves_11', 'busquets_11|neymar_15', 'busquets_11|suarez_14', 'busquets_11|rodri_24',
+      'neymar_15|suarez_14', 'neymar_15|mbappe_22', 'neymar_15|alves_11', 'neymar_15|marcelo_17', 'neymar_15|alisson_19',
+      'cr7_14|benzema_22', 'cr7_14|ramos_14', 'cr7_14|modric_18', 'cr7_14|marcelo_17', 'cr7_14|casillas_10',
+      'cr7_14|rooney_10', 'cr7_14|ferdinand_08', 'cr7_14|vds_09', 'cr7_14|kaka_07',
+      'benzema_22|ramos_14', 'benzema_22|modric_18', 'benzema_22|marcelo_17', 'benzema_22|courtois_22', 'benzema_22|vini_24',
+      'modric_18|ramos_14', 'modric_18|marcelo_17', 'modric_18|courtois_22', 'modric_18|vini_24', 'modric_18|bellingham_24',
+      'vini_24|bellingham_24', 'vini_24|courtois_22', 'vini_24|rodri_24',
+      'zidane_02|makelele_02', 'zidane_02|casillas_10', 'zidane_02|henry_04',
+      'kaka_07|maldini_03', 'kaka_07|nesta_03', 'kaka_07|pirlo_12', 'kaka_07|dinho_06',
+      'maldini_03|nesta_03', 'maldini_03|pirlo_12', 'nesta_03|pirlo_12', 'pirlo_12|buffon_06',
+      'salah_18|firmino_18', 'salah_18|vvd_19', 'salah_18|trent_20', 'salah_18|alisson_19',
+      'firmino_18|vvd_19', 'firmino_18|trent_20', 'firmino_18|alisson_19',
+      'vvd_19|trent_20', 'vvd_19|alisson_19', 'trent_20|alisson_19', 'trent_20|bellingham_24',
+      'gerrard_09|suarez_14', 'gerrard_09|rooney_10', 'gerrard_09|lampard_10', 'gerrard_09|terry_05', 'gerrard_09|cole_05',
+      'terry_05|lampard_10', 'terry_05|cech_05', 'terry_05|cole_05', 'terry_05|drogba_10', 'terry_05|makelele_02',
+      'lampard_10|cech_05', 'lampard_10|cole_05', 'lampard_10|drogba_10', 'cech_05|drogba_10', 'cech_05|cole_05',
+      'kante_17|alonso_17', 'kante_17|courtois_22', 'kante_17|mendy_21', 'kante_17|mbappe_22',
+      'kdb_20|haaland_23', 'kdb_20|rodri_24', 'kdb_20|cancelo_22', 'haaland_23|rodri_24', 'rodri_24|cancelo_22',
+      'yaya_14|kdb_20', 'yaya_14|messi_12', 'yaya_14|busquets_11',
+      'henry_04|cole_05', 'rooney_10|ferdinand_08', 'rooney_10|vds_09', 'ferdinand_08|vds_09',
+      'neuer_14|lahm_14', 'neuer_14|lewa_20', 'neuer_14|robben_13', 'lahm_14|robben_13', 'lewa_20|robben_13'
+    ]);
+
+    function areTeammates(p1, p2) {
+      if (normalizeClub(p1.club) === normalizeClub(p2.club)) return true;
+      return KNOWN_TEAMMATE_PAIRS.has(`${p1.id}|${p2.id}`) || KNOWN_TEAMMATE_PAIRS.has(`${p2.id}|${p1.id}`);
+    }
+
+    // Fierce football club rivalries that reduce squad chemistry when placed in the same XI
+    const RIVAL_CLUB_PAIRS = new Set([
+      'FC Barcelona|Real Madrid',
+      'Liverpool|Manchester United',
+      'Liverpool|Manchester City',
+      'Arsenal|Tottenham Hotspur',
+      'Arsenal|Chelsea',
+      'Chelsea|Tottenham Hotspur',
+      'AC Milan|Inter Milan',
+      'Juventus|Inter Milan'
+    ]);
+
+    function areClubRivals(p1, p2) {
+      const c1 = normalizeClub(p1.club);
+      const c2 = normalizeClub(p2.club);
+      if (!c1 || !c2 || c1 === c2) return false;
+      return RIVAL_CLUB_PAIRS.has(`${c1}|${c2}`) || RIVAL_CLUB_PAIRS.has(`${c2}|${c1}`);
+    }
+
+    function calculateSquadChemistry(starterPlayers) {
+      let chemScore = 0;
+      let teammateLinks = 0;
+      let leagueLinks = 0;
+      let rivalClashes = 0;
+      const highlights = [];
+
+      for (let i = 0; i < starterPlayers.length; i++) {
+        for (let j = i + 1; j < starterPlayers.length; j++) {
+          const a = starterPlayers[i];
+          const b = starterPlayers[j];
+          if (!a || !b) continue;
+
+          if (areTeammates(a, b)) {
+            chemScore += 1.4;
+            teammateLinks++;
+            if (highlights.length < 4) {
+              highlights.push({ type: 'good', text: `🟢 ${a.name.split(' ').pop()} + ${b.name.split(' ').pop()} (Teammates +1.4)` });
+            }
+          } else if (areClubRivals(a, b)) {
+            chemScore -= 1.2;
+            rivalClashes++;
+            if (highlights.length < 4) {
+              highlights.push({ type: 'bad', text: `🔴 ${a.name.split(' ').pop()} vs ${b.name.split(' ').pop()} (Rivals -1.2)` });
+            }
+          } else if (a.league === b.league) {
+            chemScore += 0.5;
+            leagueLinks++;
+          }
+        }
+      }
+
+      // Clamp chemistry impact between -8.0 and +10.0 OVR equivalent
+      const clampedChem = Math.max(-8, Math.min(10, Math.round(chemScore * 10) / 10));
+      return {
+        chemBonus: clampedChem,
+        teammateLinks,
+        leagueLinks,
+        rivalClashes,
+        highlights
+      };
+    }
+
+    // =========================================================================
+    // 6. GLOBAL STATE & TOAST ALERTS
     // =========================================================================
     const state = {
       screen: 'home',
@@ -1166,9 +1476,35 @@
     // =========================================================================
     // 7. ROOM SYNC ENGINE (SOLO BOT MODE & NETLIFY BUILT-IN MULTIPLAYER)
     // =========================================================================
+    function getRoomFingerprint(r) {
+      if (!r) return '';
+      const playerSummary = Object.values(r.players || {}).map(p => ({
+        id: p.id,
+        name: p.name,
+        av: p.avatarId,
+        b: p.budget,
+        sq: (p.squad || []).length,
+        fm: p.formation,
+        lu: p.lineup,
+        lk: !!p.lockedIn
+      }));
+      return JSON.stringify({
+        st: r.status,
+        fmt: r.format,
+        idx: r.currentIndex,
+        bid: r.auction?.currentBid,
+        hb: r.auction?.highestBidderId,
+        ps: r.auction?.passedIds,
+        dl: r.auction?.deadline,
+        ev: r.auction?.lastEvent,
+        pl: playerSummary
+      });
+    }
+
     async function syncRoomState(mutatorFn) {
       if (state.mode === 'solo') {
         mutatorFn(state.room);
+        lastRenderedHash = getRoomFingerprint(state.room);
         render();
         return;
       }
@@ -1179,6 +1515,7 @@
         const fresh = await res.json();
         mutatorFn(fresh);
         state.room = fresh;
+        lastRenderedHash = getRoomFingerprint(fresh);
         render();
         await fetch(`${API_URL}?code=${state.room.code}`, {
           method: "POST",
@@ -1235,7 +1572,7 @@
         squad: [],
         formation: defaultFormation,
         lineup: {},
-        submitted: false
+        lockedIn: isBot // Bots auto-lock their optimized formations
       };
     }
 
@@ -1275,6 +1612,7 @@
         }
       };
       state.screen = 'lobby';
+      lastRenderedHash = '';
       startGameLoop();
       render();
     };
@@ -1315,6 +1653,7 @@
         });
         if (!res.ok) throw new Error("Failed");
         state.room = newRoom;
+        lastRenderedHash = '';
         subscribeToOnlineRoom(code);
         showToast(`Room ${code} created! Share code with friends.`, 'success');
       } catch (err) {
@@ -1361,6 +1700,7 @@
         }
 
         state.room = roomData;
+        lastRenderedHash = '';
         subscribeToOnlineRoom(code);
         showToast(`Joined Room ${code}!`, 'success');
       } catch (err) {
@@ -1372,7 +1712,8 @@
       if (pollInterval) clearInterval(pollInterval);
       state.mode = 'online';
       state.roomCode = code;
-      state.screen = state.room.status === 'lobby' ? 'lobby' : 'game';
+      state.screen = state.room.status === 'lobby' ? 'lobby' : (state.room.status === 'lockin' ? 'lockin' : (state.room.status === 'judging' ? 'judging' : 'game'));
+      lastRenderedHash = getRoomFingerprint(state.room);
       render();
 
       pollInterval = setInterval(async () => {
@@ -1381,13 +1722,23 @@
           const res = await fetch(`${API_URL}?code=${code}`);
           if (!res.ok) return;
           const fresh = await res.json();
+          const newHash = getRoomFingerprint(fresh);
           state.room = fresh;
-          if (fresh.status === 'lobby') state.screen = 'lobby';
-          else if (fresh.status === 'judging') state.screen = 'judging';
-          else state.screen = 'game';
-          render();
+
+          const targetScreen = fresh.status === 'lobby'
+            ? 'lobby'
+            : (fresh.status === 'lockin'
+              ? 'lockin'
+              : (fresh.status === 'judging' ? 'judging' : 'game'));
+
+          // Only re-render DOM when actual room data changed — eliminates flickering!
+          if (newHash !== lastRenderedHash || state.screen !== targetScreen) {
+            lastRenderedHash = newHash;
+            state.screen = targetScreen;
+            render();
+          }
         } catch (e) {}
-      }, 650);
+      }, 950);
 
       startGameLoop();
     }
@@ -1443,7 +1794,7 @@
           passedIds: [],
           deadline: Date.now() + BID_DURATION_MS,
           duration: BID_DURATION_MS,
-          lastEvent: 'Auction started! 15s on the clock.'
+          lastEvent: 'Auction started! Bid before the bar runs out.'
         };
       });
       state.screen = 'game';
@@ -1497,7 +1848,7 @@
         r.auction.passedIds = (r.auction.passedIds || []).filter(id => id !== state.myPlayerId);
         r.auction.duration = BID_DURATION_MS;
         r.auction.deadline = Date.now() + BID_DURATION_MS;
-        r.auction.lastEvent = `${me.name} bid €${computedBid.toFixed(1)}M! (15s reset)`;
+        r.auction.lastEvent = `${me.name} bid €${computedBid.toFixed(1)}M!`;
       });
 
       scheduleBotDecision();
@@ -1567,8 +1918,13 @@
 
     function advanceToNextLot(r) {
       if (allPlayersFull(r) || r.currentIndex + 1 >= r.deck.length) {
-        r.status = 'judging';
-        evaluateJudgingRewards(r);
+        // Move to final Squad Lock-In phase so everyone can arrange & lock their XI
+        Object.values(r.players).forEach(p => {
+          autoOptimizeLineup(p, r.format);
+          p.lockedIn = !!p.isBot;
+        });
+        r.status = 'lockin';
+        state.screen = 'lockin';
         return;
       }
 
@@ -1586,319 +1942,41 @@
         passedIds: autoPassed,
         duration: BID_DURATION_MS,
         deadline: Date.now() + BID_DURATION_MS,
-        lastEvent: 'New Mystery Player! 15s to bid.'
+        lastEvent: 'New Mystery Player! Place your bids.'
       };
     }
 
-    // =========================================================================
-    // 9. SMART AI BOT BIDDING ENGINE (FOR SOLO TEST MODE)
-    // =========================================================================
-    function scheduleBotDecision() {
-      if (state.mode !== 'solo') return;
-      if (state.botTimeout) clearTimeout(state.botTimeout);
-
-      const delay = 1400 + Math.random() * 1900;
-      state.botTimeout = setTimeout(() => {
-        const r = state.room;
-        if (r.status !== 'auction') return;
-
-        const mp = MYSTERY_PLAYERS.find(p => p.id === r.deck[r.currentIndex]);
-        if (!mp) return;
-
-        const maxSquad = FORMAT_CONFIGS[r.format].total;
-        const bots = Object.values(r.players).filter(p => p.isBot);
-
-        const activeBots = bots.filter(b =>
-          b.squad.length < maxSquad &&
-          b.budget >= 0.5 &&
-          !(r.auction.passedIds || []).includes(b.id) &&
-          r.auction.highestBidderId !== b.id
-        );
-
-        if (activeBots.length === 0) return;
-        const bot = activeBots[Math.floor(Math.random() * activeBots.length)];
-
-        const perceivedOvr = mp.archetype.includes('BLUFF')
-          ? mp.hiddenOvr + 9
-          : (mp.archetype.includes('Hidden Gem') ? mp.hiddenOvr - 4 : mp.hiddenOvr);
-
-        const remainingSlots = maxSquad - bot.squad.length;
-        const avgBudgetPerSlot = bot.budget / Math.max(1, remainingSlots);
-        const qualityMultiplier = perceivedOvr >= 93 ? 1.85 : (perceivedOvr >= 89 ? 1.35 : 0.75);
-        const botMaxWilling = Math.min(
-          bot.budget - (remainingSlots - 1) * 0.5,
-          Math.max(1.5, avgBudgetPerSlot * qualityMultiplier)
-        );
-
-        const currentBid = r.auction.currentBid || 0;
-        const inc = currentBid < 5 ? 0.5 : (currentBid < 18 ? 1 : (Math.random() > 0.65 ? 5 : 1));
-        const nextBid = currentBid === 0 ? 0.5 : Math.round((currentBid + inc) * 10) / 10;
-
-        if (nextBid <= botMaxWilling && nextBid <= bot.budget) {
-          r.auction.currentBid = nextBid;
-          r.auction.highestBidderId = bot.id;
-          r.auction.duration = BID_DURATION_MS;
-          r.auction.deadline = Date.now() + BID_DURATION_MS;
-          r.auction.lastEvent = `${bot.name} bid €${nextBid.toFixed(1)}M!`;
-          render();
-          scheduleBotDecision();
-        } else {
-          r.auction.passedIds = [...(r.auction.passedIds || []), bot.id];
-          r.auction.lastEvent = `${bot.name} passed.`;
-          checkInstantClose(r);
-          render();
-          if (r.status === 'auction') scheduleBotDecision();
-        }
-      }, delay);
-    }
-
-    // =========================================================================
-    // 10. REAL-TIME TICK LOOP (15S TIMER & PHASE TRANSITIONS)
-    // =========================================================================
-    function startGameLoop() {
-      if (state.tickInterval) clearInterval(state.tickInterval);
-      state.tickInterval = setInterval(() => {
-        const r = state.room;
-        if (!r || (r.status !== 'auction' && r.status !== 'reveal')) return;
-
-        const now = Date.now();
-        const isHost = r.hostId === state.myPlayerId;
-
-        if (now >= r.auction.deadline && isHost) {
-          if (r.status === 'auction') {
-            syncRoomState((room) => resolveAuctionLot(room));
-          } else if (r.status === 'reveal') {
-            syncRoomState((room) => {
-              advanceToNextLot(room);
-              if (room.status === 'auction') scheduleBotDecision();
-            });
-          }
-        } else {
-          updateTimerDOM();
-        }
-      }, 150);
-    }
-
-    function updateTimerDOM() {
-      const r = state.room;
-      const bar = document.getElementById('auction-timer-bar');
-      const label = document.getElementById('auction-timer-label');
-      if (!bar || !label) return;
-
-      const remaining = Math.max(0, r.auction.deadline - Date.now());
-      const pct = Math.min(100, (remaining / (r.auction.duration || BID_DURATION_MS)) * 100);
-      bar.style.width = `${pct}%`;
-
-      if (r.status === 'reveal') {
-        label.textContent = `Next player in ${Math.ceil(remaining / 1000)}s...`;
-        return;
-      }
-
-      if (remaining > 7000) {
-        label.textContent = `${(remaining / 1000).toFixed(1)}s — BIDDING OPEN`;
-        label.className = 'text-xs font-extrabold tracking-wider uppercase text-emerald-300';
-        bar.className = 'h-full bg-emerald-500 transition-all duration-150';
-      } else if (remaining > 3500) {
-        label.textContent = `GOING ONCE... (${(remaining / 1000).toFixed(1)}s)`;
-        label.className = 'text-xs font-black tracking-wider uppercase text-amber-300 animate-urgent';
-        bar.className = 'h-full bg-amber-500 transition-all duration-150';
-      } else if (remaining > 0) {
-        label.textContent = `GOING TWICE! (${(remaining / 1000).toFixed(1)}s)`;
-        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400 animate-urgent';
-        bar.className = 'h-full bg-rose-500 transition-all duration-150';
-      } else {
-        label.textContent = 'GONE! SOLD!';
-        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400';
-      }
-    }
-
-    // =========================================================================
-    // 11. SQUAD FORMATION AUTO-FIT & TAP-TO-SWAP HANDLERS
-    // =========================================================================
-    window.changeMyFormation = (newFormation) => {
+    window.lockInMySquad = () => {
       state.selectedSwapTarget = null;
       syncRoomState((r) => {
         const me = r.players[state.myPlayerId];
         if (!me) return;
-        me.formation = newFormation;
-        autoOptimizeLineup(me, r.format);
+        me.lockedIn = true;
+
+        const allLocked = Object.values(r.players).every(p => p.lockedIn);
+        if (allLocked) {
+          r.status = 'judging';
+          state.screen = 'judging';
+          evaluateJudgingRewards(r);
+        }
       });
-      showToast(`Switched to ${newFormation} & auto-fitted squad!`, 'info');
+      showToast('Squad locked in! Waiting for remaining managers...', 'success');
     };
 
-    window.autoFitMySquad = () => {
-      state.selectedSwapTarget = null;
+    window.unlockMySquad = () => {
       syncRoomState((r) => {
+        if (r.status !== 'lockin') return;
         const me = r.players[state.myPlayerId];
-        if (!me) return;
-        autoOptimizeLineup(me, r.format);
-      });
-      showToast('Auto-assigned best position fits!', 'success');
-    };
-
-    window.handleSquadTap = (type, id) => {
-      const r = state.room;
-      const me = r.players[state.myPlayerId];
-      if (!me) return;
-
-      const current = state.selectedSwapTarget;
-
-      if (!current) {
-        if (type === 'slot' && !me.lineup[id]) {
-          openSlotPicker(id);
-          return;
-        }
-        state.selectedSwapTarget = { type, id };
-        render();
-        return;
-      }
-
-      if (current.type === type && current.id === id) {
-        state.selectedSwapTarget = null;
-        render();
-        return;
-      }
-
-      syncRoomState((room) => {
-        const playerObj = room.players[state.myPlayerId];
-        if (!playerObj) return;
-        const lineup = { ...(playerObj.lineup || {}) };
-
-        if (current.type === 'slot' && type === 'slot') {
-          const pA = lineup[current.id];
-          const pB = lineup[id];
-          if (pB) lineup[current.id] = pB;
-          else delete lineup[current.id];
-
-          if (pA) lineup[id] = pA;
-          else delete lineup[id];
-        } else if (current.type === 'bench' && type === 'slot') {
-          lineup[id] = current.id;
-        } else if (current.type === 'slot' && type === 'bench') {
-          lineup[current.id] = id;
-        } else if (current.type === 'bench' && type === 'bench') {
-          const idxA = playerObj.squad.findIndex(x => x.playerId === current.id);
-          const idxB = playerObj.squad.findIndex(x => x.playerId === id);
-          if (idxA !== -1 && idxB !== -1) {
-            const temp = playerObj.squad[idxA];
-            playerObj.squad[idxA] = playerObj.squad[idxB];
-            playerObj.squad[idxB] = temp;
-          }
-        }
-
-        playerObj.lineup = lineup;
-      });
-
-      state.selectedSwapTarget = null;
-      showToast('Players swapped!', 'success');
-    };
-
-    window.openSlotPicker = (slotId) => {
-      const r = state.room;
-      const me = r.players[state.myPlayerId];
-      if (!me) return;
-      const slots = FORMAT_CONFIGS[r.format].formations[me.formation];
-      const targetSlot = slots.find(s => s.id === slotId);
-      if (!targetSlot) return;
-
-      const currentInSlot = me.lineup[slotId];
-      const modal = document.getElementById('slot-modal');
-      const content = document.getElementById('slot-modal-content');
-
-      const ownedPlayers = me.squad.map(item => ({
-        ...MYSTERY_PLAYERS.find(p => p.id === item.playerId),
-        paidPrice: item.price
-      })).filter(Boolean);
-
-      content.innerHTML = `
-        <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-          <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Assign Position</span>
-            <h3 class="font-display text-xl font-bold text-white">Select Player for ${targetSlot.label}</h3>
-          </div>
-          <button onclick="closeSlotModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center font-bold">✕</button>
-        </div>
-
-        <div class="p-3 overflow-y-auto space-y-2 flex-1">
-          ${currentInSlot ? `
-            <button onclick="assignPlayerToSlot('${slotId}', null); closeSlotModal();" class="w-full p-2.5 rounded-xl border border-rose-500/40 bg-rose-950/30 text-rose-300 text-xs font-bold flex items-center justify-center gap-2">
-              Move Current Player to Bench
-            </button>
-          ` : ''}
-
-          ${ownedPlayers.length === 0 ? `
-            <div class="text-center py-8 text-slate-400 text-sm">
-              You haven't won any players yet! Win bids in the Auction tab first.
-            </div>
-          ` : ownedPlayers.map(p => {
-            const fit = calculatePositionPenalty(p, targetSlot);
-            const assignedSlotEntry = Object.entries(me.lineup || {}).find(([sId, pId]) => pId === p.id);
-            const assignedSlotLabel = assignedSlotEntry
-              ? (slots.find(s => s.id === assignedSlotEntry[0])?.label || 'Starting XI')
-              : 'Bench';
-
-            const badgeColor = fit.status === 'natural'
-              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-              : (fit.status === 'minor' || fit.status === 'secondary'
-                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                : 'bg-rose-500/20 text-rose-300 border-rose-500/40');
-
-            return `
-              <button onclick="assignPlayerToSlot('${slotId}', '${p.id}'); closeSlotModal();" class="w-full p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 flex items-center justify-between text-left transition active:scale-[0.99]">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-lg bg-slate-900 border border-slate-700 flex flex-col items-center justify-center font-display font-bold">
-                    <span class="text-xs text-emerald-400">${p.pos}</span>
-                    <span class="text-[10px] text-slate-400">€${p.paidPrice}M</span>
-                  </div>
-                  <div>
-                    <div class="font-bold text-sm text-white">${p.name}</div>
-                    <div class="text-[11px] text-slate-400">${p.club} • Currently: <span class="text-slate-200 font-semibold">${assignedSlotLabel}</span></div>
-                  </div>
-                </div>
-                <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg border ${badgeColor}">
-                  ${fit.note}
-                </span>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      `;
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    };
-
-    window.closeSlotModal = () => {
-      const modal = document.getElementById('slot-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    };
-
-    window.assignPlayerToSlot = (slotId, playerId) => {
-      syncRoomState((r) => {
-        const me = r.players[state.myPlayerId];
-        if (!me) return;
-        const lineup = { ...(me.lineup || {}) };
-
-        if (!playerId) {
-          delete lineup[slotId];
-        } else {
-          const previousSlotOfPlayer = Object.keys(lineup).find(k => lineup[k] === playerId);
-          const displacedPlayer = lineup[slotId];
-
-          lineup[slotId] = playerId;
-          if (previousSlotOfPlayer && previousSlotOfPlayer !== slotId) {
-            if (displacedPlayer) lineup[previousSlotOfPlayer] = displacedPlayer;
-            else delete lineup[previousSlotOfPlayer];
-          }
-        }
-        me.lineup = lineup;
+        if (me) me.lockedIn = false;
       });
     };
 
-    window.finishAuctionEarlyAndJudge = () => {
+    window.forceRevealJudging = () => {
       if (state.room.hostId !== state.myPlayerId) return;
       syncRoomState((r) => {
+        Object.values(r.players).forEach(p => { p.lockedIn = true; });
         r.status = 'judging';
+        state.screen = 'judging';
         evaluateJudgingRewards(r);
       });
     };
@@ -1949,38 +2027,38 @@
         .map(s => MYSTERY_PLAYERS.find(x => x.id === s.playerId))
         .filter(Boolean);
 
-      const starterAvg = starterTotal / cfg.starters;
-      const benchAvg = benchPlayers.length > 0
-        ? benchPlayers.reduce((acc, b) => acc + b.hiddenOvr, 0) / benchPlayers.length
-        : 65;
+    function updateTimerDOM() {
+      const r = state.room;
+      const bar = document.getElementById('auction-timer-bar');
+      const label = document.getElementById('auction-timer-label');
+      if (!bar || !label) return;
 
-      const benchBonus = Math.max(0, (benchAvg - 75) * 0.18);
-      const finalScore = Math.round((starterAvg + benchBonus) * 10) / 10;
+      const remaining = Math.max(0, r.auction.deadline - Date.now());
+      const totalDur = r.auction.duration || BID_DURATION_MS;
+      const pct = Math.min(100, (remaining / totalDur) * 100);
+      bar.style.width = `${pct}%`;
 
-      return {
-        starterAvg: Math.round(starterAvg * 10) / 10,
-        benchBonus: Math.round(benchBonus * 10) / 10,
-        totalPenalty,
-        finalScore,
-        starterDetails,
-        benchPlayers
-      };
-    }
+      if (r.status === 'reveal') {
+        label.textContent = 'NEXT PLAYER LOADING...';
+        label.className = 'text-xs font-extrabold tracking-wider uppercase text-amber-300';
+        return;
+      }
 
-    function evaluateJudgingRewards(r) {
-      const standings = Object.values(r.players).map(p => ({
-        player: p,
-        eval: computeSquadEvaluation(p, r.format)
-      })).sort((a, b) => b.eval.finalScore - a.eval.finalScore);
-
-      if (standings.length > 0 && standings[0].player.id === state.myPlayerId) {
-        const locked = AVATARS.filter(a => !state.unlockedAvatarIds.includes(a.id));
-        if (locked.length > 0) {
-          const wonAvatar = locked[Math.floor(Math.random() * locked.length)];
-          state.unlockedAvatarIds = [...state.unlockedAvatarIds, wonAvatar.id];
-          saveUnlockedAvatars(state.unlockedAvatarIds);
-          state.lastUnlockedReward = wonAvatar;
-        }
+      if (pct > 45) {
+        label.textContent = 'BIDDING OPEN';
+        label.className = 'text-xs font-extrabold tracking-wider uppercase text-emerald-300';
+        bar.className = 'h-full bg-emerald-500 transition-all duration-150';
+      } else if (pct > 20) {
+        label.textContent = 'GOING ONCE...';
+        label.className = 'text-xs font-black tracking-wider uppercase text-amber-300 animate-urgent';
+        bar.className = 'h-full bg-amber-500 transition-all duration-150';
+      } else if (remaining > 0) {
+        label.textContent = 'GOING TWICE!';
+        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400 animate-urgent';
+        bar.className = 'h-full bg-rose-500 transition-all duration-150';
+      } else {
+        label.textContent = 'GONE! SOLD!';
+        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400';
       }
     }
 
@@ -2020,10 +2098,337 @@
 
             <div>
               <div class="flex items-center justify-between mb-2">
+    window.finishAuctionEarlyAndJudge = () => {
+      if (state.room.hostId !== state.myPlayerId) return;
+      syncRoomState((r) => {
+        Object.values(r.players).forEach(p => {
+          autoOptimizeLineup(p, r.format);
+          p.lockedIn = !!p.isBot;
+        });
+        r.status = 'lockin';
+        state.screen = 'lockin';
+      });
+    };
+
+    // =========================================================================
+    // 12. FINAL JUDGING & RANDOM AVATAR UNLOCK ENGINE (OVR + TEAMMATE/RIVAL CHEM)
+    // =========================================================================
+    function computeSquadEvaluation(playerObj, formatKey) {
+      const cfg = FORMAT_CONFIGS[formatKey];
+      const slots = cfg.formations[playerObj.formation] || Object.values(cfg.formations)[0];
+      const lineup = playerObj.lineup || {};
+
+      let starterTotal = 0;
+      let totalPenalty = 0;
+      const starterDetails = [];
+      const activeStarters = [];
+      const usedIds = new Set();
+
+      slots.forEach(slot => {
+        const pId = lineup[slot.id];
+        const mp = pId ? MYSTERY_PLAYERS.find(x => x.id === pId) : null;
+        if (mp) {
+          usedIds.add(mp.id);
+          activeStarters.push(mp);
+          const fit = calculatePositionPenalty(mp, slot);
+          const effectiveOvr = Math.max(40, mp.hiddenOvr + fit.penalty);
+          starterTotal += effectiveOvr;
+          totalPenalty += fit.penalty;
+          starterDetails.push({
+            slotLabel: slot.label,
+            player: mp,
+            baseOvr: mp.hiddenOvr,
+            penalty: fit.penalty,
+            effectiveOvr
+          });
+        } else {
+          starterTotal += 50;
+          starterDetails.push({
+            slotLabel: slot.label,
+            player: null,
+            baseOvr: 50,
+            penalty: 0,
+            effectiveOvr: 50
+          });
+        }
+      });
+
+      const benchPlayers = playerObj.squad
+        .filter(s => !usedIds.has(s.playerId))
+        .map(s => MYSTERY_PLAYERS.find(x => x.id === s.playerId))
+        .filter(Boolean);
+
+      const starterAvg = starterTotal / cfg.starters;
+      const benchAvg = benchPlayers.length > 0
+        ? benchPlayers.reduce((acc, b) => acc + b.hiddenOvr, 0) / benchPlayers.length
+        : 65;
+
+      const benchBonus = Math.max(0, (benchAvg - 75) * 0.15);
+      const chem = calculateSquadChemistry(activeStarters);
+      const finalScore = Math.round((starterAvg + benchBonus + chem.chemBonus) * 10) / 10;
+
+      return {
+        starterAvg: Math.round(starterAvg * 10) / 10,
+        benchBonus: Math.round(benchBonus * 10) / 10,
+        chemBonus: chem.chemBonus,
+        teammateLinks: chem.teammateLinks,
+        leagueLinks: chem.leagueLinks,
+        rivalClashes: chem.rivalClashes,
+        chemHighlights: chem.highlights,
+        totalPenalty,
+        finalScore,
+        starterDetails,
+        benchPlayers
+      };
+    }
+
+    function evaluateJudgingRewards(r) {
+      const standings = Object.values(r.players).map(p => ({
+        player: p,
+        eval: computeSquadEvaluation(p, r.format)
+      })).sort((a, b) => b.eval.finalScore - a.eval.finalScore);
+
+      if (standings[0] && standings[0].player.id === state.myPlayerId) {
+        const locked = AVATARS.filter(a => !state.unlockedAvatarIds.includes(a.id));
+        if (locked.length > 0) {
+          const reward = locked[Math.floor(Math.random() * locked.length)];
+          state.unlockedAvatarIds.push(reward.id);
+          saveUnlockedAvatars(state.unlockedAvatarIds);
+          state.lastUnlockedReward = reward;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 13. GAME LOOP, BOT AI & SQUAD INTERACTION HANDLERS
+    // =========================================================================
+    function startGameLoop() {
+      if (state.tickInterval) clearInterval(state.tickInterval);
+      state.tickInterval = setInterval(() => {
+        const r = state.room;
+        if (!r || (r.status !== 'auction' && r.status !== 'reveal')) return;
+
+        updateTimerDOM();
+
+        const isHost = r.hostId === state.myPlayerId;
+        if (isHost && Date.now() >= r.auction.deadline) {
+          if (r.status === 'auction') {
+            syncRoomState((room) => resolveAuctionLot(room));
+          } else if (r.status === 'reveal') {
+            syncRoomState((room) => {
+              advanceToNextLot(room);
+              if (room.status === 'auction') scheduleBotDecision();
+            });
+          }
+        }
+      }, 250);
+    }
+
+    function scheduleBotDecision() {
+      if (state.mode !== 'solo') return;
+      if (state.botTimeout) clearTimeout(state.botTimeout);
+
+      state.botTimeout = setTimeout(() => {
+        const r = state.room;
+        if (!r || r.status !== 'auction') return;
+
+        const maxSquad = FORMAT_CONFIGS[r.format].total;
+        const mp = MYSTERY_PLAYERS.find(p => p.id === r.deck[r.currentIndex]);
+        if (!mp) return;
+
+        const passedSet = new Set(r.auction.passedIds || []);
+        const activeBots = Object.values(r.players).filter(p =>
+          p.isBot &&
+          p.squad.length < maxSquad &&
+          p.budget >= 0.5 &&
+          !passedSet.has(p.id) &&
+          r.auction.highestBidderId !== p.id
+        );
+
+        if (activeBots.length === 0) return;
+
+        const bot = activeBots[Math.floor(Math.random() * activeBots.length)];
+        const currentBid = r.auction.currentBid || 0;
+        const remainingSlots = maxSquad - bot.squad.length;
+        const maxSpendable = Math.max(0.5, bot.budget - (remainingSlots - 1) * 0.5);
+
+        const valuationBase = mp.archetype.includes('BLUFF')
+          ? 16
+          : (mp.hiddenOvr >= 93 ? 28 : (mp.hiddenOvr >= 90 ? 20 : 12));
+        const botMaxWilling = Math.min(maxSpendable, valuationBase + (Math.random() * 8 - 3));
+
+        if (currentBid + 0.5 <= botMaxWilling) {
+          const inc = (botMaxWilling - currentBid > 8 && Math.random() < 0.25) ? 1 : 0.5;
+          const nextBid = currentBid === 0 ? 0.5 : Math.round((currentBid + inc) * 10) / 10;
+
+          syncRoomState((room) => {
+            if (room.status !== 'auction') return;
+            room.auction.currentBid = nextBid;
+            room.auction.highestBidderId = bot.id;
+            room.auction.duration = BID_DURATION_MS;
+            room.auction.deadline = Date.now() + BID_DURATION_MS;
+            room.auction.lastEvent = `${bot.name} bid €${nextBid.toFixed(1)}M!`;
+          });
+          scheduleBotDecision();
+        } else {
+          syncRoomState((room) => {
+            if (room.status !== 'auction') return;
+            const pSet = new Set(room.auction.passedIds || []);
+            pSet.add(bot.id);
+            room.auction.passedIds = Array.from(pSet);
+            room.auction.lastEvent = `${bot.name} passed.`;
+            checkInstantClose(room);
+          });
+          if (state.room.status === 'auction') scheduleBotDecision();
+        }
+      }, 1400 + Math.random() * 1800);
+    }
+
+    window.changeMyFormation = (newFormation) => {
+      state.selectedSwapTarget = null;
+      syncRoomState((r) => {
+        const me = r.players[state.myPlayerId];
+        if (!me) return;
+        me.formation = newFormation;
+        autoOptimizeLineup(me, r.format);
+      });
+    };
+
+    window.autoFitMySquad = () => {
+      state.selectedSwapTarget = null;
+      syncRoomState((r) => {
+        const me = r.players[state.myPlayerId];
+        if (!me) return;
+        autoOptimizeLineup(me, r.format);
+      });
+      showToast('Auto-fitted best positions!', 'success');
+    };
+
+    window.handleSquadTap = (type, id) => {
+      const sel = state.selectedSwapTarget;
+      if (!sel) {
+        state.selectedSwapTarget = { type, id };
+        render();
+        return;
+      }
+
+      if (sel.type === type && sel.id === id) {
+        state.selectedSwapTarget = null;
+        render();
+        return;
+      }
+
+      syncRoomState((r) => {
+        const me = r.players[state.myPlayerId];
+        if (!me) return;
+        const lineup = { ...(me.lineup || {}) };
+
+        if (sel.type === 'slot' && type === 'slot') {
+          const temp = lineup[sel.id];
+          lineup[sel.id] = lineup[id];
+          lineup[id] = temp;
+        } else if (sel.type === 'slot' && type === 'bench') {
+          lineup[sel.id] = id;
+        } else if (sel.type === 'bench' && type === 'slot') {
+          lineup[id] = sel.id;
+        }
+        me.lineup = lineup;
+      });
+
+      state.selectedSwapTarget = null;
+      showToast('Players swapped!', 'info');
+    };
+
+    window.finishAuctionEarlyAndJudge = () => {
+      if (state.room.hostId !== state.myPlayerId) return;
+      syncRoomState((r) => {
+        Object.values(r.players).forEach(p => {
+          autoOptimizeLineup(p, r.format);
+          p.lockedIn = !!p.isBot;
+        });
+        r.status = 'lockin';
+        state.screen = 'lockin';
+      });
+    };
+
+    function updateTimerDOM() {
+      const r = state.room;
+      const bar = document.getElementById('auction-timer-bar');
+      const label = document.getElementById('auction-timer-label');
+      if (!bar || !label) return;
+
+      const remaining = Math.max(0, r.auction.deadline - Date.now());
+      const totalDur = r.auction.duration || BID_DURATION_MS;
+      const pct = Math.min(100, (remaining / totalDur) * 100);
+      bar.style.width = `${pct}%`;
+
+      if (r.status === 'reveal') {
+        label.textContent = 'NEXT PLAYER LOADING...';
+        label.className = 'text-xs font-extrabold tracking-wider uppercase text-amber-300';
+        return;
+      }
+
+      if (pct > 45) {
+        label.textContent = 'BIDDING OPEN';
+        label.className = 'text-xs font-extrabold tracking-wider uppercase text-emerald-300';
+        bar.className = 'h-full bg-emerald-500 transition-all duration-150';
+      } else if (pct > 20) {
+        label.textContent = 'GOING ONCE...';
+        label.className = 'text-xs font-black tracking-wider uppercase text-amber-300 animate-urgent';
+        bar.className = 'h-full bg-amber-500 transition-all duration-150';
+      } else if (remaining > 0) {
+        label.textContent = 'GOING TWICE!';
+        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400 animate-urgent';
+        bar.className = 'h-full bg-rose-500 transition-all duration-150';
+      } else {
+        label.textContent = 'GONE! SOLD!';
+        label.className = 'text-xs font-black tracking-wider uppercase text-rose-400';
+      }
+    }
+
+    // =========================================================================
+    // 14. UI RENDERERS
+    // =========================================================================
+    function renderHomeScreen() {
+      const selectedAv = AVATARS.find(a => a.id === state.selectedAvatarId) || AVATARS[0];
+      return `
+        <div class="flex-1 flex flex-col justify-between p-4 sm:p-6 animate-slide-up">
+          <div class="text-center pt-2">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-extrabold uppercase tracking-widest mb-2">
+              <span>⚽</span> Blind Footballer Auction
+            </div>
+            <h1 class="font-display text-4xl sm:text-5xl font-bold uppercase tracking-tight leading-none bg-gradient-to-br from-white via-slate-100 to-emerald-400 bg-clip-text text-transparent">
+              BEGGARS CAN BE CHOOSERS
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-2 max-w-xs mx-auto">
+              €100M budget. Hidden ratings. Bluffs & legends. Outbid 3 friends and build the highest-rated XI.
+            </p>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4 my-4">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+                Manager Name
+              </label>
+              <input
+                type="text"
+                maxlength="16"
+                placeholder="Enter your manager name..."
+                value="${state.playerName}"
+                oninput="state.playerName = this.value"
+                class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700/80 text-white font-bold text-sm focus:outline-none focus:border-emerald-500 transition"
+              />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                   Manager Caricature (${state.unlockedAvatarIds.length}/${AVATARS.length} Unlocked)
                 </span>
-                <button onclick="openAvatarModal('${selectedAv.id}')" class="text-[11px] font-bold text-amber-400 hover:underline">
+                <button
+                  onclick="openAvatarModal('${selectedAv.id}')"
+                  class="text-[11px] font-bold text-amber-400 hover:text-amber-300 underline"
+                >
                   Inspect Card ↗
                 </button>
               </div>
@@ -2031,29 +2436,29 @@
               <div class="grid grid-cols-5 gap-2">
                 ${AVATARS.map(av => {
                   const unlocked = state.unlockedAvatarIds.includes(av.id);
-                  const isSelected = state.selectedAvatarId === av.id;
+                  const selected = state.selectedAvatarId === av.id;
                   return `
                     <button
                       onclick="openAvatarModal('${av.id}')"
-                      class="relative group flex flex-col items-center p-1.5 rounded-2xl border transition ${
-                        isSelected
-                          ? 'bg-emerald-500/20 border-emerald-400 shadow-lg shadow-emerald-500/20'
-                          : 'bg-slate-950/70 border-slate-800 hover:border-slate-600'
+                      class="relative flex flex-col items-center p-1.5 rounded-2xl border transition ${
+                        selected
+                          ? 'bg-emerald-500/20 border-emerald-400 ring-2 ring-emerald-400/40'
+                          : (unlocked
+                            ? 'bg-slate-950/80 border-slate-800 hover:border-slate-600'
+                            : 'bg-slate-950/40 border-slate-800/50 opacity-60')
                       }"
                     >
-                      <div class="relative ${!unlocked ? 'opacity-45 grayscale' : ''}">
+                      <div class="relative">
                         ${renderCaricatureSVG(av, 'w-11 h-11')}
                         ${!unlocked ? `
-                          <span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-[10px]">
-                            🔒
-                          </span>
+                          <span class="absolute inset-0 flex items-center justify-center bg-slate-950/75 rounded-full text-xs">🔒</span>
                         ` : `
-                          <span class="absolute -bottom-1 -right-1 px-1 rounded bg-amber-500 text-slate-950 font-display font-bold text-[9px]">
+                          <span class="absolute -bottom-1 -right-1 px-1 rounded bg-amber-500 text-slate-950 font-display text-[10px] font-bold leading-tight">
                             ${av.ovr}
                           </span>
                         `}
                       </div>
-                      <span class="text-[9px] font-bold text-slate-300 truncate w-full text-center mt-1">
+                      <span class="text-[10px] font-bold truncate w-full text-center mt-1 text-slate-300">
                         ${av.name.split(' ')[0]}
                       </span>
                     </button>
@@ -2069,15 +2474,15 @@
           <div class="space-y-2.5 pb-2">
             <button
               onclick="startSoloMode()"
-              class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-display text-lg font-bold uppercase tracking-wider shadow-lg shadow-emerald-500/25 hover:brightness-110 active:scale-[0.99] transition"
+              class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-display text-lg font-bold uppercase tracking-wider shadow-lg shadow-emerald-500/25 hover:brightness-110 active:scale-[0.99] transition"
             >
               ⚡ Quick Play vs 3 AI Managers
             </button>
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-2 gap-2">
               <button
                 onclick="createOnlineRoom()"
-                class="py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs uppercase tracking-wider active:scale-[0.99] transition"
+                class="py-3 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-display text-sm font-bold uppercase tracking-wider active:scale-[0.99] transition"
               >
                 🌐 Create Online Room
               </button>
@@ -2089,11 +2494,11 @@
                   placeholder="CODE"
                   value="${state.joinInput}"
                   oninput="state.joinInput = this.value.toUpperCase()"
-                  class="w-full bg-transparent px-3 text-center font-display font-bold uppercase tracking-widest text-sm text-white focus:outline-none"
+                  class="w-full bg-transparent px-2.5 text-center font-display text-base font-bold uppercase tracking-widest text-white focus:outline-none"
                 />
                 <button
                   onclick="joinOnlineRoom()"
-                  class="px-3.5 bg-amber-500 text-slate-950 font-extrabold text-xs uppercase tracking-wider hover:bg-amber-400 transition"
+                  class="px-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display text-sm font-bold uppercase"
                 >
                   Join
                 </button>
@@ -2601,7 +3006,7 @@
               onclick="finishAuctionEarlyAndJudge()"
               class="w-full py-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 font-display text-sm font-bold uppercase tracking-wider transition"
             >
-              🏆 End Auction Now & Reveal Final Ratings
+              🔒 Proceed to Final Lock-In & Judging
             </button>
           ` : ''}
         </div>
@@ -2614,115 +3019,165 @@
       const players = Object.values(r.players);
 
       return `
-        <div class="p-3 sm:p-4 space-y-3 animate-slide-up">
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
-            <div>
-              <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Room ${r.code}</span>
-              <h2 class="font-display text-xl font-bold text-white uppercase">Managers & Rosters</h2>
-            </div>
-            <div class="text-right">
-              <span class="text-[10px] uppercase font-bold text-slate-400 block">Target Squad</span>
-              <span class="text-xs font-extrabold text-emerald-400">${cfg.total} Players (${cfg.starters} XI + ${cfg.bench} Sub)</span>
-            </div>
+        <div class="p-3 sm:p-4 space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+              Room Managers (${players.length}/4)
+            </span>
+            <span class="text-[11px] text-slate-400">Tap a manager to view signed players</span>
           </div>
 
-          <p class="text-[11px] text-center text-slate-400">
-            Tap any manager card to view their signed players (EA FC ratings stay hidden until Final Judging!)
-          </p>
+          ${players.map(p => {
+            const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[0];
+            const isLeading = r.auction.highestBidderId === p.id && r.auction.currentBid > 0;
+            const hasPassed = (r.auction.passedIds || []).includes(p.id);
+            const isFull = p.squad.length >= cfg.total;
+            const spent = Math.round((100 - p.budget) * 10) / 10;
+            const expanded = !!state.expandedManagerIds[p.id];
 
-          <div class="space-y-2.5">
-            ${players.map(p => {
-              const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[0];
-              const isLeading = r.auction.highestBidderId === p.id && r.status === 'auction';
-              const hasPassed = (r.auction.passedIds || []).includes(p.id) && r.status === 'auction';
-              const isFull = p.squad.length >= cfg.total;
-              const spent = Math.round((100 - p.budget) * 10) / 10;
-              const isExpanded = !!state.expandedManagerIds[p.id];
-
-              const signedList = (p.squad || []).map(item => {
-                const mp = MYSTERY_PLAYERS.find(x => x.id === item.playerId);
-                return mp ? { ...mp, paidPrice: item.price } : null;
-              }).filter(Boolean);
-
-              return `
-                <div class="rounded-2xl bg-slate-900 border ${
-                  isLeading ? 'border-amber-400 shadow-lg shadow-amber-500/10' : 'border-slate-800'
-                } overflow-hidden transition">
-                  <div
-                    onclick="toggleManagerRoster('${p.id}')"
-                    class="p-3.5 cursor-pointer hover:bg-slate-800/40 transition space-y-2.5 select-none"
-                  >
-                    <div class="flex items-center justify-between">
-                      <div class="flex items-center gap-3">
-                        <div onclick="event.stopPropagation(); openAvatarModal('${av.id}')" class="cursor-pointer">
-                          ${renderCaricatureSVG(av, 'w-12 h-12')}
-                        </div>
-                        <div>
-                          <div class="font-bold text-sm text-white flex items-center gap-1.5">
-                            ${p.name}
-                            ${p.id === state.myPlayerId ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-extrabold">YOU</span>' : ''}
-                            ${p.isBot ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">BOT</span>' : ''}
-                          </div>
-                          <div class="mt-0.5">
-                            ${isLeading
-                              ? `<span class="text-[11px] font-extrabold text-amber-400">🔥 Leading Bid (€${r.auction.currentBid.toFixed(1)}M)</span>`
-                              : (isFull
-                                ? `<span class="text-[11px] font-extrabold text-emerald-400">✅ Squad Complete</span>`
-                                : (hasPassed
-                                  ? `<span class="text-[11px] font-semibold text-slate-500">Passed current player</span>`
-                                  : `<span class="text-[11px] font-semibold text-slate-400">Active in auction</span>`))}
-                          </div>
-                        </div>
+            return `
+              <div class="rounded-2xl bg-slate-900 border ${isLeading ? 'border-amber-400/70' : 'border-slate-800'} overflow-hidden transition">
+                <button
+                  onclick="toggleManagerRoster('${p.id}')"
+                  class="w-full p-3.5 flex items-center justify-between text-left hover:bg-slate-800/40 transition"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    ${renderCaricatureSVG(av, 'w-12 h-12 shrink-0')}
+                    <div class="min-w-0">
+                      <div class="font-bold text-sm text-white flex items-center gap-1.5 truncate">
+                        <span class="truncate">${p.name}</span>
+                        ${p.id === state.myPlayerId ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-extrabold">YOU</span>' : ''}
+                        ${p.isBot ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">BOT</span>' : ''}
                       </div>
-
-                      <div class="text-right">
-                        <span class="text-[10px] uppercase font-bold text-slate-400 block">Budget Left</span>
-                        <span class="font-display text-2xl font-bold text-emerald-400">€${p.budget.toFixed(1)}M</span>
+                      <div class="flex items-center gap-2 mt-1">
+                        <span class="text-[11px] font-bold text-slate-300">
+                          Signed: <strong class="text-white">${p.squad.length}/${cfg.total}</strong>
+                        </span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded font-extrabold ${
+                          isFull
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : (isLeading
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : (hasPassed ? 'bg-rose-500/15 text-rose-300' : 'bg-slate-800 text-slate-400'))
+                        }">
+                          ${isFull ? 'Squad Full' : (isLeading ? 'Leading Bid' : (hasPassed ? 'Passed' : 'Active'))}
+                        </span>
                       </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                      <span class="text-slate-400">
-                        Signed: <strong class="text-white">${p.squad.length} / ${cfg.total}</strong> • Spent: <strong class="text-slate-200">€${spent.toFixed(1)}M</strong>
-                      </span>
-                      <span class="text-[11px] font-extrabold text-amber-400 flex items-center gap-1">
-                        ${isExpanded ? 'Hide Squad ▲' : `View Squad (${signedList.length}) ▼`}
-                      </span>
                     </div>
                   </div>
 
-                  ${isExpanded ? `
-                    <div class="bg-slate-950/90 border-t border-slate-800/90 p-3 space-y-1.5 animate-slide-up">
-                      ${signedList.length === 0 ? `
-                        <div class="text-center py-3 text-xs text-slate-500 font-medium">
-                          No players signed yet.
-                        </div>
-                      ` : signedList.map(sp => `
-                        <div class="flex items-center justify-between px-2.5 py-2 rounded-xl bg-slate-900/90 border border-slate-800/80 text-xs">
+                  <div class="text-right shrink-0 pl-2">
+                    <div class="font-display text-xl font-bold text-emerald-400">€${p.budget.toFixed(1)}M</div>
+                    <div class="text-[10px] text-slate-400">Spent €${spent.toFixed(1)}M ${expanded ? '▲' : '▼'}</div>
+                  </div>
+                </button>
+
+                ${expanded ? `
+                  <div class="border-t border-slate-800/90 bg-slate-950/70 p-3 space-y-1.5">
+                    ${p.squad.length === 0 ? `
+                      <div class="text-center text-xs text-slate-500 py-2">No players signed yet.</div>
+                    ` : p.squad.map(item => {
+                      const mp = MYSTERY_PLAYERS.find(x => x.id === item.playerId);
+                      if (!mp) return '';
+                      return `
+                        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800/80 text-xs">
                           <div class="flex items-center gap-2 min-w-0 pr-2">
-                            <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-display text-[11px] font-bold text-emerald-400 shrink-0">
-                              ${sp.pos}
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-display font-bold text-[11px] shrink-0">
+                              ${mp.pos}
                             </span>
                             <div class="truncate">
-                              <div class="font-bold text-slate-100 truncate">${sp.name}</div>
-                              <div class="text-[10px] text-slate-400 truncate">${sp.club} • ${sp.season}</div>
+                              <div class="font-bold text-white truncate">${mp.name}</div>
+                              <div class="text-[10px] text-slate-400 truncate">${mp.club} • ${mp.season}</div>
                             </div>
                           </div>
-                          <div class="flex items-center gap-2 shrink-0">
-                            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-extrabold text-amber-300" title="EA FC Rating Hidden Until Judging">
-                              ? OVR
-                            </span>
-                            <span class="font-display font-bold text-emerald-400 text-xs">
-                              €${sp.paidPrice.toFixed(1)}M
-                            </span>
+                          <div class="text-right shrink-0">
+                            <div class="font-display font-bold text-amber-400">€${item.price.toFixed(1)}M</div>
+                            <div class="text-[9px] font-bold text-slate-500">? OVR</div>
                           </div>
                         </div>
-                      `).join('')}
-                    </div>
-                  ` : ''}
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderLockInScreen() {
+      const r = state.room;
+      const me = r.players[state.myPlayerId] || Object.values(r.players)[0];
+      const players = Object.values(r.players);
+      const isHost = r.hostId === state.myPlayerId;
+      const lockedCount = players.filter(p => p.lockedIn).length;
+
+      return `
+        <div class="flex-1 flex flex-col max-h-screen overflow-hidden">
+          <div class="bg-slate-950 border-b border-slate-800 px-4 py-3 shrink-0 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Auction Complete</span>
+              <h1 class="font-display text-xl font-bold text-white uppercase">Final Lineup Lock-In</h1>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-extrabold text-emerald-300">
+              ${lockedCount}/${players.length} Locked
+            </span>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar">
+            <div class="px-3 pt-3">
+              <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase">
+                  <span>Manager Lock-In Status</span>
+                  <span>Teammates = +Chem • Rivals = -Chem</span>
                 </div>
-              `;
-            }).join('')}
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${players.map(p => `
+                    <div class="px-2.5 py-1.5 rounded-xl bg-slate-950 border ${p.lockedIn ? 'border-emerald-500/40' : 'border-slate-800'} flex items-center justify-between text-xs">
+                      <span class="font-bold text-white truncate pr-1">${p.name}</span>
+                      <span class="text-[10px] font-extrabold ${p.lockedIn ? 'text-emerald-400' : 'text-amber-400'}">
+                        ${p.lockedIn ? '🔒 LOCKED' : '⏳ Editing'}
+                      </span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            ${renderSquadTab()}
+          </div>
+
+          <div class="bg-slate-950 border-t border-slate-800 p-3 shrink-0 space-y-2">
+            ${!me.lockedIn ? `
+              <button
+                onclick="lockInMySquad()"
+                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-display text-lg font-bold uppercase tracking-wider shadow-lg shadow-emerald-500/25 active:scale-[0.99] transition"
+              >
+                🔒 Lock In Final Squad
+              </button>
+            ` : `
+              <div class="flex items-center gap-2">
+                <div class="flex-1 py-3 px-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-center text-xs font-extrabold text-emerald-300">
+                  ✓ Squad Locked! Waiting for others (${lockedCount}/${players.length})
+                </div>
+                <button
+                  onclick="unlockMySquad()"
+                  class="py-3 px-3.5 rounded-2xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300"
+                >
+                  Edit
+                </button>
+              </div>
+            `}
+
+            ${isHost && lockedCount < players.length ? `
+              <button
+                onclick="forceRevealJudging()"
+                class="w-full py-2 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-bold text-slate-400 hover:text-amber-300"
+              >
+                Host Override: Reveal Winner Now
+              </button>
+            ` : ''}
           </div>
         </div>
       `;
@@ -2747,7 +3202,7 @@
               🏆 ${champion.player.name} Wins!
             </h1>
             <p class="text-xs text-slate-400 mt-1">
-              Hidden OVR ratings revealed + out-of-position penalties applied
+              Total Effective OVR + Teammate/League/Rivalry Chemistry
             </p>
           </div>
 
@@ -2778,16 +3233,37 @@
                       <div>
                         <div class="font-bold text-base text-white">${entry.player.name}</div>
                         <div class="text-[11px] text-slate-400">
-                          XI Avg: <strong class="text-white">${entry.eval.starterAvg}</strong> • Bench: <strong class="text-emerald-400">+${entry.eval.benchBonus}</strong>
-                          ${entry.eval.totalPenalty < 0 ? ` • Chem: <strong class="text-rose-400">${entry.eval.totalPenalty}</strong>` : ''}
+                          XI OVR: <strong class="text-white">${entry.eval.starterAvg}</strong> • Chem: <strong class="${entry.eval.chemBonus >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${entry.eval.chemBonus >= 0 ? `+${entry.eval.chemBonus}` : entry.eval.chemBonus}</strong> • Bench: <strong class="text-sky-400">+${entry.eval.benchBonus}</strong>
                         </div>
                       </div>
                     </div>
                     <div class="text-right">
-                      <span class="text-[10px] uppercase font-bold text-slate-400 block">Final Score</span>
+                      <span class="text-[10px] uppercase font-bold text-slate-400 block">Total Score</span>
                       <span class="font-display text-3xl font-bold text-emerald-400">${entry.eval.finalScore}</span>
                     </div>
                   </div>
+
+                  <div class="mt-2.5 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      🤝 ${entry.eval.teammateLinks} Teammate Links
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                      🌍 ${entry.eval.leagueLinks} Same-League Links
+                    </span>
+                    <span class="px-2 py-0.5 rounded ${entry.eval.rivalClashes > 0 ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-slate-800 text-slate-400'}">
+                      ⚔️ ${entry.eval.rivalClashes} Rival Clashes
+                    </span>
+                  </div>
+
+                  ${entry.eval.chemHighlights.length > 0 ? `
+                    <div class="mt-2 flex flex-wrap gap-1">
+                      ${entry.eval.chemHighlights.map(h => `
+                        <span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                          ${h.text}
+                        </span>
+                      `).join('')}
+                    </div>
+                  ` : ''}
 
                   <div class="mt-3 grid grid-cols-2 gap-1.5">
                     ${entry.eval.starterDetails.map(sd => `
@@ -2827,6 +3303,8 @@
         root.innerHTML = renderHomeScreen();
       } else if (state.screen === 'lobby') {
         root.innerHTML = renderLobbyScreen();
+      } else if (state.screen === 'lockin') {
+        root.innerHTML = renderLockInScreen();
       } else if (state.screen === 'judging') {
         root.innerHTML = renderJudgingScreen();
       } else {
