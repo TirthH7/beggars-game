@@ -1467,7 +1467,7 @@
       }
       if (!state.room.code) return;
       try {
-        const res = await fetch(`${API_URL}?code=${state.room.code}`);
+        const res = await fetch(`${API_URL}?code=${state.room.code}&t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) return;
         const fresh = await res.json();
         mutatorFn(fresh);
@@ -1629,7 +1629,11 @@
       try { localStorage.setItem('bcbc_player_name', name); } catch (e) {}
 
       try {
-        const res = await fetch(`${API_URL}?code=${code}`);
+        let res = await fetch(`${API_URL}?code=${code}&t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) {
+          await new Promise(r => setTimeout(r, 400));
+          res = await fetch(`${API_URL}?code=${code}&t=${Date.now()}`, { cache: 'no-store' });
+        }
         if (!res.ok) {
           showToast(`Room "${code}" not found!`, "danger");
           return;
@@ -1676,7 +1680,7 @@
       pollInterval = setInterval(async () => {
         if (state.mode !== 'online' || !state.roomCode) return;
         try {
-          const res = await fetch(`${API_URL}?code=${code}`);
+          const res = await fetch(`${API_URL}?code=${code}&t=${Date.now()}`, { cache: 'no-store' });
           if (!res.ok) return;
           const fresh = await res.json();
           const newHash = getRoomFingerprint(fresh);
