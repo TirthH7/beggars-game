@@ -73,6 +73,13 @@ export default async (req) => {
           headers
         });
       }
+      // Server-side auto-advance failsafe if lock-in deadline elapsed
+      if (data.status === "lockin" && data.lockinDeadline && Date.now() >= data.lockinDeadline) {
+        Object.values(data.players || {}).forEach(pl => { pl.lockedIn = true; });
+        data.status = "judging";
+        data.rev = (data.rev || 0) + 1;
+        await saveRoom(data);
+      }
       memoryRooms.set(code, data);
       return new Response(JSON.stringify(data), { status: 200, headers });
     }
@@ -86,7 +93,6 @@ export default async (req) => {
         });
       }
 
-      // Atomic server-side action handler prevents bid race conditions & out-of-order overwrites
       if (body.action) {
         const room = await loadRoom();
         if (!room) {
@@ -97,6 +103,55 @@ export default async (req) => {
         }
 
         const { action, playerId, amount, bidDurationMs = 30000 } = body;
+
+        // Atomic transition to Lock-In so all clients switch together immediately
+        if (action === "startLockIn") {
+          if (room.status !== "judging") {
+            room.status = "lockin";
+            if (!room.lockinDeadline) {
+              room.lockinDeadline = Date.now() + 45000;
+            }
+            room.paused = false;
+            room.reveal = null;
+            Object.values(room.players || {}).forEach(pl => {
+              if (pl.isBot) pl.lockedIn = true;
+            });
+            room.rev = (room.rev || 0) + 1;
+            await saveRoom(room);
+          }
+          return new Response(JSON.stringify({ ok: true, room }), { status: 200, headers });
+        }
+
+        // Atomic per-player Lock-In so simultaneous lock-ins never overwrite each other
+        if (action === "lockIn") {
+          const p = room.players?.[playerId];
+          if (!p) {
+            return new Response(JSON.stringify({ ok: false, room }), { status: 200, headers });
+          }
+          if (body.formation) p.formation = body.formation;
+          if (body.lineup) p.lineup = body.lineup;
+          p.lockedIn = typeof body.lockedIn === "boolean" ? body.lockedIn : !p.lockedIn;
+
+          const allPlayers = Object.values(room.players || {});
+          const allLocked = allPlayers.length > 0 && allPlayers.every(pl => pl.lockedIn || pl.isBot);
+          if (allLocked) {
+            allPlayers.forEach(pl => { pl.lockedIn = true; });
+            room.status = "judging";
+          }
+          room.rev = (room.rev || 0) + 1;
+          await saveRoom(room);
+          return new Response(JSON.stringify({ ok: true, room }), { status: 200, headers });
+        }
+
+        // Atomic transition to Final Results
+        if (action === "forceJudging") {
+          const allPlayers = Object.values(room.players || {});
+          allPlayers.forEach(pl => { pl.lockedIn = true; });
+          room.status = "judging";
+          room.rev = (room.rev || 0) + 1;
+          await saveRoom(room);
+          return new Response(JSON.stringify({ ok: true, room }), { status: 200, headers });
+        }
 
         if (action === "bid") {
           if (room.status !== "bidding" || room.paused) {
@@ -116,7 +171,6 @@ export default async (req) => {
           const curBid = Number(room.auction?.currentBid || 0);
           const targetBid = Number(Number(amount || 0).toFixed(1));
 
-          // Strict monotonic check: never allow a bid <= currentBid or duplicate highest bidder
           if (room.auction?.highestBidderId === playerId) {
             return new Response(JSON.stringify({ ok: false, reason: "Already highest bidder", room }), {
               status: 200,
@@ -161,7 +215,6 @@ export default async (req) => {
             room.auction.passedIds.push(playerId);
             room.auction.lastEvent = `${passer.name} passed.`;
 
-            // Proportional time deduction: deduct (bidDurationMs / eligibleCount)
             const maxSquad = room.format === "11v11" ? 16 : room.format === "7v7" ? 10 : 7;
             const eligible = Object.values(room.players || {}).filter(
               p => (p.squad || []).length < maxSquad && Number(p.budget || 0) >= 0.5
@@ -177,7 +230,14 @@ export default async (req) => {
 
         if (action === "syncState" && body.room) {
           const incoming = body.room;
-          if ((incoming.rev || 0) >= (room.rev || 0)) {
+          // Never allow stale bidding/revealing payload to regress a room already in lockin/judging
+          const phaseOrder = { lobby: 0, bidding: 1, revealing: 1, lockin: 2, judging: 3 };
+          const curRank = phaseOrder[room.status] || 0;
+          const incRank = phaseOrder[incoming.status] || 0;
+          if (incRank < curRank) {
+            return new Response(JSON.stringify({ ok: false, room }), { status: 200, headers });
+          }
+          if ((incoming.rev || 0) >= (room.rev || 0) || incRank > curRank) {
             await saveRoom(incoming);
             return new Response(JSON.stringify({ ok: true, room: incoming }), { status: 200, headers });
           }
@@ -185,7 +245,6 @@ export default async (req) => {
         }
       }
 
-      // Direct room creation or full state write
       await saveRoom(body);
       return new Response(JSON.stringify({ ok: true, room: body }), {
         status: 200,
