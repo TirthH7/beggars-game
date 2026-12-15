@@ -78,7 +78,7 @@
 
   <script>
     // =========================================================================
-    // 0. PROCEDURAL WEB AUDIO SOUND ENGINE (ZERO EXTERNAL FILES NEEDED)
+    // 0. PROCEDURAL WEB AUDIO SOUND ENGINE
     // =========================================================================
     const SoundFX = (() => {
       let ctx = null;
@@ -156,7 +156,7 @@
     })();
 
     // =========================================================================
-    // 1. MULTIPLAYER & CORE CONSTANTS (OPTIMISTIC QUEUED SYNC + ZERO FLICKER)
+    // 1. MULTIPLAYER & CORE CONSTANTS
     // =========================================================================
     let pollInterval = null;
     let lastRenderedHash = '';
@@ -339,7 +339,7 @@
     }
 
     // =========================================================================
-    // 3. FORMATS, FORMATIONS & OUT-OF-POSITION PENALTIES
+    // 3. FORMATS, FORMATIONS (UNIFIED POSITION NAMING) & PENALTIES
     // =========================================================================
     const FORMAT_CONFIGS = {
       '5v5': {
@@ -350,24 +350,38 @@
         formations: {
           '1-2-1-1 (Diamond)': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 88, compat: ['GK'] },
-            { id: 'LB', label: 'DEF', line: 'DEF', x: 26, y: 66, compat: ['CB', 'LB', 'RB', 'CDM'] },
-            { id: 'RB', label: 'DEF', line: 'DEF', x: 74, y: 66, compat: ['CB', 'RB', 'LB', 'CDM'] },
-            { id: 'CAM', label: 'MID', line: 'MID', x: 50, y: 43, compat: ['CM', 'CAM', 'CDM', 'LW', 'RW'] },
-            { id: 'ST', label: 'FWD', line: 'FWD', x: 50, y: 18, compat: ['ST', 'CF', 'LW', 'RW', 'CAM'] }
+            { id: 'LB', label: 'LB', line: 'DEF', x: 24, y: 66, compat: ['LB', 'CB', 'RB', 'CDM'] },
+            { id: 'RB', label: 'RB', line: 'DEF', x: 76, y: 66, compat: ['RB', 'CB', 'LB', 'CDM'] },
+            { id: 'CAM', label: 'CAM', line: 'MID', x: 50, y: 43, compat: ['CAM', 'CM', 'CDM', 'LW', 'RW'] },
+            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 18, compat: ['ST', 'LW', 'RW', 'CAM'] }
           ],
-          '1-1-2-1 (Attack)': [
+          '1-1-2-1 (Wing Play)': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 88, compat: ['GK'] },
             { id: 'CB', label: 'CB', line: 'DEF', x: 50, y: 68, compat: ['CB', 'CDM', 'LB', 'RB'] },
-            { id: 'LM', label: 'LW/LM', line: 'MID', x: 24, y: 44, compat: ['LW', 'LM', 'CM', 'CAM'] },
-            { id: 'RM', label: 'RW/RM', line: 'MID', x: 76, y: 44, compat: ['RW', 'RM', 'CM', 'CAM'] },
-            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 18, compat: ['ST', 'CF', 'LW', 'RW'] }
+            { id: 'LW', label: 'LW', line: 'MID', x: 22, y: 44, compat: ['LW', 'LM', 'CM', 'CAM'] },
+            { id: 'RW', label: 'RW', line: 'MID', x: 78, y: 44, compat: ['RW', 'RM', 'CM', 'CAM'] },
+            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 18, compat: ['ST', 'LW', 'RW', 'CAM'] }
           ],
           '1-2-2 (Box)': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 88, compat: ['GK'] },
-            { id: 'LCB', label: 'DEF', line: 'DEF', x: 30, y: 64, compat: ['CB', 'LB', 'CDM'] },
-            { id: 'RCB', label: 'DEF', line: 'DEF', x: 70, y: 64, compat: ['CB', 'RB', 'CDM'] },
-            { id: 'LS', label: 'ATT', line: 'FWD', x: 30, y: 24, compat: ['ST', 'LW', 'CAM', 'CM'] },
-            { id: 'RS', label: 'ATT', line: 'FWD', x: 70, y: 24, compat: ['ST', 'RW', 'CAM', 'CM'] }
+            { id: 'LCB', label: 'CB', line: 'DEF', x: 30, y: 64, compat: ['CB', 'LB', 'CDM'] },
+            { id: 'RCB', label: 'CB', line: 'DEF', x: 70, y: 64, compat: ['CB', 'RB', 'CDM'] },
+            { id: 'LCM', label: 'CM', line: 'MID', x: 30, y: 36, compat: ['CM', 'CDM', 'CAM', 'LM'] },
+            { id: 'RCM', label: 'CM', line: 'MID', x: 70, y: 36, compat: ['CM', 'CDM', 'CAM', 'RM'] }
+          ],
+          '1-1-1-2 (Twin Strikers)': [
+            { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'CB', label: 'CB', line: 'DEF', x: 50, y: 69, compat: ['CB', 'CDM', 'LB', 'RB'] },
+            { id: 'CM', label: 'CM', line: 'MID', x: 50, y: 46, compat: ['CM', 'CAM', 'CDM'] },
+            { id: 'LS', label: 'ST', line: 'FWD', x: 30, y: 20, compat: ['ST', 'LW', 'CAM'] },
+            { id: 'RS', label: 'ST', line: 'FWD', x: 70, y: 20, compat: ['ST', 'RW', 'CAM'] }
+          ],
+          '1-2-1-1 (Mid Control)': [
+            { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 88, compat: ['GK'] },
+            { id: 'CB', label: 'CB', line: 'DEF', x: 50, y: 68, compat: ['CB', 'CDM', 'LB', 'RB'] },
+            { id: 'LM', label: 'LM', line: 'MID', x: 22, y: 45, compat: ['LM', 'LW', 'CM', 'LB'] },
+            { id: 'RM', label: 'RM', line: 'MID', x: 78, y: 45, compat: ['RM', 'RW', 'CM', 'RB'] },
+            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 18, compat: ['ST', 'LW', 'RW', 'CAM'] }
           ]
         }
       },
@@ -377,32 +391,50 @@
         bench: 3,
         totalSquad: 10,
         formations: {
-          '1-2-3-1': [
+          '1-2-3-1 (Balanced)': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 90, compat: ['GK'] },
-            { id: 'LCB', label: 'DEF', line: 'DEF', x: 30, y: 71, compat: ['CB', 'LB', 'CDM'] },
-            { id: 'RCB', label: 'DEF', line: 'DEF', x: 70, y: 71, compat: ['CB', 'RB', 'CDM'] },
-            { id: 'LM', label: 'LM', line: 'MID', x: 20, y: 46, compat: ['LW', 'LM', 'CM', 'LB'] },
+            { id: 'LCB', label: 'CB', line: 'DEF', x: 30, y: 71, compat: ['CB', 'LB', 'CDM'] },
+            { id: 'RCB', label: 'CB', line: 'DEF', x: 70, y: 71, compat: ['CB', 'RB', 'CDM'] },
+            { id: 'LW', label: 'LW', line: 'MID', x: 18, y: 46, compat: ['LW', 'LM', 'CM', 'LB'] },
             { id: 'CM', label: 'CM', line: 'MID', x: 50, y: 48, compat: ['CM', 'CDM', 'CAM'] },
-            { id: 'RM', label: 'RM', line: 'MID', x: 80, y: 46, compat: ['RW', 'RM', 'CM', 'RB'] },
-            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 18, compat: ['ST', 'CF', 'LW', 'RW', 'CAM'] }
+            { id: 'RW', label: 'RW', line: 'MID', x: 82, y: 46, compat: ['RW', 'RM', 'CM', 'RB'] },
+            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 18, compat: ['ST', 'LW', 'RW', 'CAM'] }
           ],
-          '1-3-2-1 (Tree)': [
+          '1-3-2-1 (Back Three)': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 90, compat: ['GK'] },
-            { id: 'LB', label: 'LB', line: 'DEF', x: 22, y: 70, compat: ['LB', 'LWB', 'CB', 'LM'] },
+            { id: 'LB', label: 'LB', line: 'DEF', x: 20, y: 70, compat: ['LB', 'CB', 'LM'] },
             { id: 'CB', label: 'CB', line: 'DEF', x: 50, y: 73, compat: ['CB', 'CDM'] },
-            { id: 'RB', label: 'RB', line: 'DEF', x: 78, y: 70, compat: ['RB', 'RWB', 'CB', 'RM'] },
+            { id: 'RB', label: 'RB', line: 'DEF', x: 80, y: 70, compat: ['RB', 'CB', 'RM'] },
             { id: 'LCM', label: 'CM', line: 'MID', x: 34, y: 46, compat: ['CM', 'CDM', 'CAM', 'LW'] },
             { id: 'RCM', label: 'CM', line: 'MID', x: 66, y: 46, compat: ['CM', 'CDM', 'CAM', 'RW'] },
-            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 18, compat: ['ST', 'CF', 'LW', 'RW'] }
+            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 18, compat: ['ST', 'LW', 'RW', 'CAM'] }
           ],
-          '1-2-2-2': [
+          '1-2-2-2 (Twin ST)': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 90, compat: ['GK'] },
             { id: 'LCB', label: 'CB', line: 'DEF', x: 32, y: 72, compat: ['CB', 'LB', 'CDM'] },
             { id: 'RCB', label: 'CB', line: 'DEF', x: 68, y: 72, compat: ['CB', 'RB', 'CDM'] },
             { id: 'LCM', label: 'CM', line: 'MID', x: 30, y: 47, compat: ['CM', 'CDM', 'CAM', 'LM'] },
             { id: 'RCM', label: 'CM', line: 'MID', x: 70, y: 47, compat: ['CM', 'CDM', 'CAM', 'RM'] },
-            { id: 'LS', label: 'ST', line: 'FWD', x: 34, y: 20, compat: ['ST', 'CF', 'LW', 'CAM'] },
-            { id: 'RS', label: 'ST', line: 'FWD', x: 66, y: 20, compat: ['ST', 'CF', 'RW', 'CAM'] }
+            { id: 'LS', label: 'ST', line: 'FWD', x: 34, y: 20, compat: ['ST', 'LW', 'CAM'] },
+            { id: 'RS', label: 'ST', line: 'FWD', x: 66, y: 20, compat: ['ST', 'RW', 'CAM'] }
+          ],
+          '1-3-1-2 (Diamond)': [
+            { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'LB', label: 'LB', line: 'DEF', x: 20, y: 71, compat: ['LB', 'CB', 'LM'] },
+            { id: 'CB', label: 'CB', line: 'DEF', x: 50, y: 74, compat: ['CB', 'CDM'] },
+            { id: 'RB', label: 'RB', line: 'DEF', x: 80, y: 71, compat: ['RB', 'CB', 'RM'] },
+            { id: 'CAM', label: 'CAM', line: 'MID', x: 50, y: 46, compat: ['CAM', 'CM', 'CDM'] },
+            { id: 'LS', label: 'ST', line: 'FWD', x: 34, y: 20, compat: ['ST', 'LW', 'CAM'] },
+            { id: 'RS', label: 'ST', line: 'FWD', x: 66, y: 20, compat: ['ST', 'RW', 'CAM'] }
+          ],
+          '1-1-3-2 (Wide LM/RM)': [
+            { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 90, compat: ['GK'] },
+            { id: 'CB', label: 'CB', line: 'DEF', x: 50, y: 73, compat: ['CB', 'CDM', 'LB', 'RB'] },
+            { id: 'LM', label: 'LM', line: 'MID', x: 18, y: 48, compat: ['LM', 'LW', 'CM', 'LB'] },
+            { id: 'CDM', label: 'CDM', line: 'MID', x: 50, y: 50, compat: ['CDM', 'CM', 'CB'] },
+            { id: 'RM', label: 'RM', line: 'MID', x: 82, y: 48, compat: ['RM', 'RW', 'CM', 'RB'] },
+            { id: 'LS', label: 'ST', line: 'FWD', x: 34, y: 20, compat: ['ST', 'LW', 'CAM'] },
+            { id: 'RS', label: 'ST', line: 'FWD', x: 66, y: 20, compat: ['ST', 'RW', 'CAM'] }
           ]
         }
       },
@@ -414,55 +446,55 @@
         formations: {
           '4-3-3 Holding': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 91, compat: ['GK'] },
-            { id: 'LB', label: 'LB', line: 'DEF', x: 16, y: 72, compat: ['LB', 'LWB', 'CB', 'LM'] },
+            { id: 'LB', label: 'LB', line: 'DEF', x: 16, y: 72, compat: ['LB', 'CB', 'LM'] },
             { id: 'LCB', label: 'CB', line: 'DEF', x: 38, y: 75, compat: ['CB', 'CDM', 'LB'] },
             { id: 'RCB', label: 'CB', line: 'DEF', x: 62, y: 75, compat: ['CB', 'CDM', 'RB'] },
-            { id: 'RB', label: 'RB', line: 'DEF', x: 84, y: 72, compat: ['RB', 'RWB', 'CB', 'RM'] },
+            { id: 'RB', label: 'RB', line: 'DEF', x: 84, y: 72, compat: ['RB', 'CB', 'RM'] },
             { id: 'CDM', label: 'CDM', line: 'MID', x: 50, y: 56, compat: ['CDM', 'CM', 'CB'] },
             { id: 'LCM', label: 'CM', line: 'MID', x: 30, y: 43, compat: ['CM', 'CAM', 'CDM', 'LM'] },
             { id: 'RCM', label: 'CM', line: 'MID', x: 70, y: 43, compat: ['CM', 'CAM', 'CDM', 'RM'] },
             { id: 'LW', label: 'LW', line: 'FWD', x: 18, y: 22, compat: ['LW', 'LM', 'ST', 'CAM'] },
-            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 15, compat: ['ST', 'CF', 'LW', 'RW'] },
+            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 15, compat: ['ST', 'LW', 'RW', 'CAM'] },
             { id: 'RW', label: 'RW', line: 'FWD', x: 82, y: 22, compat: ['RW', 'RM', 'ST', 'CAM'] }
           ],
           '4-2-3-1': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 91, compat: ['GK'] },
-            { id: 'LB', label: 'LB', line: 'DEF', x: 16, y: 73, compat: ['LB', 'LWB', 'CB'] },
+            { id: 'LB', label: 'LB', line: 'DEF', x: 16, y: 73, compat: ['LB', 'CB'] },
             { id: 'LCB', label: 'CB', line: 'DEF', x: 38, y: 76, compat: ['CB', 'CDM'] },
             { id: 'RCB', label: 'CB', line: 'DEF', x: 62, y: 76, compat: ['CB', 'CDM'] },
-            { id: 'RB', label: 'RB', line: 'DEF', x: 84, y: 73, compat: ['RB', 'RWB', 'CB'] },
+            { id: 'RB', label: 'RB', line: 'DEF', x: 84, y: 73, compat: ['RB', 'CB'] },
             { id: 'LDM', label: 'CDM', line: 'MID', x: 36, y: 56, compat: ['CDM', 'CM', 'CB'] },
             { id: 'RDM', label: 'CDM', line: 'MID', x: 64, y: 56, compat: ['CDM', 'CM', 'CB'] },
             { id: 'LAM', label: 'LW', line: 'MID', x: 18, y: 36, compat: ['LW', 'LM', 'CAM'] },
-            { id: 'CAM', label: 'CAM', line: 'MID', x: 50, y: 36, compat: ['CAM', 'CM', 'CF', 'ST'] },
+            { id: 'CAM', label: 'CAM', line: 'MID', x: 50, y: 36, compat: ['CAM', 'CM', 'ST'] },
             { id: 'RAM', label: 'RW', line: 'MID', x: 82, y: 36, compat: ['RW', 'RM', 'CAM'] },
-            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 15, compat: ['ST', 'CF', 'LW', 'RW'] }
+            { id: 'ST', label: 'ST', line: 'FWD', x: 50, y: 15, compat: ['ST', 'LW', 'RW'] }
           ],
           '4-4-2 Flat': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 91, compat: ['GK'] },
-            { id: 'LB', label: 'LB', line: 'DEF', x: 16, y: 73, compat: ['LB', 'LWB', 'CB'] },
+            { id: 'LB', label: 'LB', line: 'DEF', x: 16, y: 73, compat: ['LB', 'CB'] },
             { id: 'LCB', label: 'CB', line: 'DEF', x: 38, y: 76, compat: ['CB', 'CDM'] },
             { id: 'RCB', label: 'CB', line: 'DEF', x: 62, y: 76, compat: ['CB', 'CDM'] },
-            { id: 'RB', label: 'RB', line: 'DEF', x: 84, y: 73, compat: ['RB', 'RWB', 'CB'] },
+            { id: 'RB', label: 'RB', line: 'DEF', x: 84, y: 73, compat: ['RB', 'CB'] },
             { id: 'LM', label: 'LM', line: 'MID', x: 16, y: 46, compat: ['LM', 'LW', 'CM', 'LB'] },
             { id: 'LCM', label: 'CM', line: 'MID', x: 38, y: 48, compat: ['CM', 'CDM', 'CAM'] },
             { id: 'RCM', label: 'CM', line: 'MID', x: 62, y: 48, compat: ['CM', 'CDM', 'CAM'] },
             { id: 'RM', label: 'RM', line: 'MID', x: 84, y: 46, compat: ['RM', 'RW', 'CM', 'RB'] },
-            { id: 'LS', label: 'ST', line: 'FWD', x: 36, y: 18, compat: ['ST', 'CF', 'LW', 'CAM'] },
-            { id: 'RS', label: 'ST', line: 'FWD', x: 64, y: 18, compat: ['ST', 'CF', 'RW', 'CAM'] }
+            { id: 'LS', label: 'ST', line: 'FWD', x: 36, y: 18, compat: ['ST', 'LW', 'CAM'] },
+            { id: 'RS', label: 'ST', line: 'FWD', x: 64, y: 18, compat: ['ST', 'RW', 'CAM'] }
           ],
           '3-5-2': [
             { id: 'GK', label: 'GK', line: 'GK', x: 50, y: 91, compat: ['GK'] },
             { id: 'LCB', label: 'CB', line: 'DEF', x: 26, y: 74, compat: ['CB', 'LB', 'CDM'] },
             { id: 'CB', label: 'CB', line: 'DEF', x: 50, y: 76, compat: ['CB', 'CDM'] },
             { id: 'RCB', label: 'CB', line: 'DEF', x: 74, y: 74, compat: ['CB', 'RB', 'CDM'] },
-            { id: 'LM', label: 'LWB', line: 'MID', x: 13, y: 48, compat: ['LB', 'LWB', 'LM', 'LW'] },
+            { id: 'LM', label: 'LM', line: 'MID', x: 13, y: 48, compat: ['LM', 'LW', 'LB'] },
             { id: 'LDM', label: 'CDM', line: 'MID', x: 36, y: 54, compat: ['CDM', 'CM'] },
             { id: 'RDM', label: 'CDM', line: 'MID', x: 64, y: 54, compat: ['CDM', 'CM'] },
-            { id: 'CAM', label: 'CAM', line: 'MID', x: 50, y: 36, compat: ['CAM', 'CM', 'CF'] },
-            { id: 'RM', label: 'RWB', line: 'MID', x: 87, y: 48, compat: ['RB', 'RWB', 'RM', 'RW'] },
-            { id: 'LS', label: 'ST', line: 'FWD', x: 36, y: 17, compat: ['ST', 'CF', 'LW'] },
-            { id: 'RS', label: 'ST', line: 'FWD', x: 64, y: 17, compat: ['ST', 'CF', 'RW'] }
+            { id: 'CAM', label: 'CAM', line: 'MID', x: 50, y: 36, compat: ['CAM', 'CM'] },
+            { id: 'RM', label: 'RM', line: 'MID', x: 87, y: 48, compat: ['RM', 'RW', 'RB'] },
+            { id: 'LS', label: 'ST', line: 'FWD', x: 36, y: 17, compat: ['ST', 'LW'] },
+            { id: 'RS', label: 'ST', line: 'FWD', x: 64, y: 17, compat: ['ST', 'RW'] }
           ]
         }
       }
@@ -470,18 +502,25 @@
 
     const POSITION_LINE_MAP = {
       GK: 'GK',
-      CB: 'DEF', LB: 'DEF', RB: 'DEF', LWB: 'DEF', RWB: 'DEF',
+      CB: 'DEF', LB: 'DEF', RB: 'DEF',
       CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID',
-      LW: 'FWD', RW: 'FWD', CF: 'FWD', ST: 'FWD'
+      LW: 'FWD', RW: 'FWD', ST: 'FWD'
     };
+
+    function getSupportedPositionsForFormat(formatKey) {
+      const cfg = FORMAT_CONFIGS[formatKey] || FORMAT_CONFIGS['5v5'];
+      const labels = new Set(['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST']);
+      Object.values(cfg.formations).forEach(slots => {
+        slots.forEach(s => labels.add(s.label));
+      });
+      return labels;
+    }
 
     function getPositionPenalty(player, slot) {
       if (!player || !slot) return 0;
       const pPos = player.pos;
       const sLabel = slot.label;
-      if (pPos === sLabel || (sLabel === 'ATT' && (pPos === 'ST' || pPos === 'CF')) || (sLabel === 'DEF' && pPos === 'CB') || (sLabel === 'MID' && pPos === 'CM')) {
-        return 0;
-      }
+      if (pPos === sLabel) return 0;
       if ((pPos === 'GK') !== (slot.line === 'GK')) return -25;
       if (player.altPos && player.altPos.includes(sLabel)) return -2;
       if (slot.compat && slot.compat.includes(pPos)) return -4;
@@ -497,72 +536,1052 @@
     }
 
     // =========================================================================
-    // 4. EXPANDED MYSTERY FOOTBALLERS DATABASE & RIVALRY CHEMISTRY MATRIX
+    // 4. EXPANDED MULTI-ERA MYSTERY FOOTBALLERS DATABASE (65+ PLAYERS)
+    //    Each player includes:
+    //    - baseName: prevents a manager from signing two eras of the same person
+    //    - 6+ clues: 2 random clues are sampled per auction card
+    //    - Unified positions: GK, CB, LB, RB, CDM, CM, CAM, LM, RM, LW, RW, ST
     // =========================================================================
     const MYSTERY_PLAYERS = [
-      // LEGENDS & MODERN SUPERSTARS (91 - 98 OVR)
-      { id: 'p_messi12', name: 'Lionel Messi', club: 'FC Barcelona', season: '2011–12', pos: 'CF', altPos: ['RW', 'CAM', 'ST'], age: 24, league: 'La Liga', marketValue: '€100.0M', lastIncrease: 'Jan 2012', goals: 73, assists: 29, cleanSheets: null, ovr: 98, archetype: 'Legend', clues: ['Scored 50 goals in a single league campaign.', 'Won his 3rd consecutive Ballon d’Or mid-season.', 'Left-footed magician under 1.70m tall.'] },
-      { id: 'p_cr7_14', name: 'Cristiano Ronaldo', club: 'Real Madrid', season: '2013–14', pos: 'LW', altPos: ['ST', 'LM'], age: 29, league: 'La Liga', marketValue: '€100.0M', lastIncrease: 'Oct 2013', goals: 51, assists: 17, cleanSheets: null, ovr: 96, archetype: 'Legend', clues: ['Shattered the single-season Champions League goal record (17).', 'Completed La Décima in Lisbon.', 'Renowned for knuckleball free-kicks and aerial leaps.'] },
-      { id: 'p_henry04', name: 'Thierry Henry', club: 'Arsenal', season: '2003–04', pos: 'ST', altPos: ['LW', 'CF'], age: 26, league: 'Premier League', marketValue: '€45.0M', lastIncrease: 'May 2004', goals: 39, assists: 15, cleanSheets: null, ovr: 95, archetype: 'Legend', clues: ['Spearheaded an entire 38-game unbeaten league season.', 'Won the European Golden Shoe.', 'Signature right-footed curled finish into the far corner.'] },
-      { id: 'p_kaka07', name: 'Kaká', club: 'AC Milan', season: '2006–07', pos: 'CAM', altPos: ['CF', 'CM'], age: 25, league: 'Serie A', marketValue: '€55.0M', lastIncrease: 'May 2007', goals: 18, assists: 11, cleanSheets: null, ovr: 94, archetype: 'Legend', clues: ['Finished as Champions League top scorer from midfield (10 goals).', 'Last player to win the Ballon d’Or before the Messi–Ronaldo era.', 'Gliding upright dribbler with explosive acceleration.'] },
-      { id: 'p_haaland23', name: 'Erling Haaland', club: 'Manchester City', season: '2022–23', pos: 'ST', altPos: ['CF'], age: 22, league: 'Premier League', marketValue: '€170.0M', lastIncrease: 'Nov 2022', goals: 52, assists: 9, cleanSheets: null, ovr: 94, archetype: 'Superstar', clues: ['Broke the 38-game Premier League scoring record in his debut year.', 'Won a continental Treble in his first season in England.', 'Born in Leeds; towering left-footed finisher.'] },
-      { id: 'p_suarez14', name: 'Luis Suárez', club: 'Liverpool', season: '2013–14', pos: 'ST', altPos: ['CF', 'RW'], age: 27, league: 'Premier League', marketValue: '€52.0M', lastIncrease: 'Mar 2014', goals: 31, assists: 17, cleanSheets: null, ovr: 93, archetype: 'Legend', clues: ['Scored 31 league goals despite missing the first 5 matches via suspension.', 'Did not take a single penalty all league season.', 'Nutmeg specialist with relentless pressing.'] },
-      { id: 'p_zidane02', name: 'Zinedine Zidane', club: 'Real Madrid', season: '2001–02', pos: 'CAM', altPos: ['CM', 'LM'], age: 29, league: 'La Liga', marketValue: '€48.0M', lastIncrease: 'Aug 2001', goals: 12, assists: 15, cleanSheets: null, ovr: 96, archetype: 'Legend', clues: ['Scored arguably the greatest Champions League final volley in Glasgow.', 'World-record transfer signing at the start of this campaign.', 'Master of the Marseille roulette turn.'] },
-      { id: 'p_mbappe22', name: 'Kylian Mbappé', club: 'Paris Saint-Germain', season: '2021–22', pos: 'LW', altPos: ['ST', 'RW'], age: 23, league: 'Ligue 1', marketValue: '€160.0M', lastIncrease: 'Dec 2021', goals: 39, assists: 26, cleanSheets: null, ovr: 94, archetype: 'Superstar', clues: ['Topped both the league goal and assist charts simultaneously.', 'Blistering pace off the left flank.', 'World Cup winner as a teenager in 2018.'] },
-      { id: 'p_lewy20', name: 'Robert Lewandowski', club: 'Bayern Munich', season: '2019–20', pos: 'ST', altPos: ['CF'], age: 31, league: 'Bundesliga', marketValue: '€70.0M', lastIncrease: 'Dec 2019', goals: 55, assists: 10, cleanSheets: null, ovr: 95, archetype: 'Legend', clues: ['Top scorer in League, Domestic Cup, and Champions League in a Treble year.', 'Scored 15 goals in 10 Champions League appearances.', 'Clinical two-footed penalty box predator.'] },
-      { id: 'p_salah18', name: 'Mohamed Salah', club: 'Liverpool', season: '2017–18', pos: 'RW', altPos: ['RM', 'ST'], age: 25, league: 'Premier League', marketValue: '€80.0M', lastIncrease: 'Mar 2018', goals: 44, assists: 16, cleanSheets: null, ovr: 92, archetype: 'Superstar', clues: ['Returned to England after Serie A spells and broke the 38-game PL goal record.', 'Won the FIFA Puskás Award for a derby curler.', 'Left-footed inverted winger nicknamed the Egyptian King.'] },
-      { id: 'p_kdb20', name: 'Kevin De Bruyne', club: 'Manchester City', season: '2019–20', pos: 'CM', altPos: ['CAM', 'RW'], age: 28, league: 'Premier League', marketValue: '€120.0M', lastIncrease: 'Dec 2019', goals: 16, assists: 23, cleanSheets: null, ovr: 93, archetype: 'Superstar', clues: ['Equaled the all-time single-season Premier League assist record (20).', 'Won PFA Players’ Player of the Year.', 'Two-footed crossing and through-ball virtuoso.'] },
-      { id: 'p_bale13', name: 'Gareth Bale', club: 'Tottenham Hotspur', season: '2012–13', pos: 'LW', altPos: ['RW', 'CAM', 'LM'], age: 23, league: 'Premier League', marketValue: '€50.0M', lastIncrease: 'May 2013', goals: 26, assists: 15, cleanSheets: null, ovr: 91, archetype: 'Legend', clues: ['Swept PFA Player, Young Player, and FWA Footballer of the Year.', 'Converted from full-back into an unstoppable long-range shooter.', 'Earned a €100M+ move to Spain that summer.'] },
-      { id: 'p_neymar15', name: 'Neymar Jr', club: 'FC Barcelona', season: '2014–15', pos: 'LW', altPos: ['CAM', 'ST'], age: 23, league: 'La Liga', marketValue: '€80.0M', lastIncrease: 'Jun 2015', goals: 39, assists: 10, cleanSheets: null, ovr: 93, archetype: 'Superstar', clues: ['Formed one-third of the deadliest South American front three ever.', 'Scored in both Champions League semi-final legs and the final.', 'Flamboyant rainbow-flick trickster from Santos.'] },
-      { id: 'p_iniesta11', name: 'Andrés Iniesta', club: 'FC Barcelona', season: '2010–11', pos: 'CM', altPos: ['CAM', 'LW'], age: 27, league: 'La Liga', marketValue: '€65.0M', lastIncrease: 'Jan 2011', goals: 9, assists: 15, cleanSheets: null, ovr: 94, archetype: 'Legend', clues: ['Entered the season fresh off scoring the World Cup final winning goal.', 'Master of la croqueta close control in tight spaces.', 'La Masia graduate who rarely ever lost possession.'] },
-      { id: 'p_ronaldo08', name: 'Cristiano Ronaldo', club: 'Manchester United', season: '2007–08', pos: 'RW', altPos: ['LW', 'ST'], age: 23, league: 'Premier League', marketValue: '€60.0M', lastIncrease: 'May 2008', goals: 42, assists: 8, cleanSheets: null, ovr: 94, archetype: 'Legend', clues: ['Won his very first Ballon d’Or and Champions League title.', 'Scored a famous 30-yard dipping free-kick against Portsmouth.', 'Transitioned from tricky winger to ruthless goal machine.'] },
-      { id: 'p_robben13', name: 'Arjen Robben', club: 'Bayern Munich', season: '2012–13', pos: 'RW', altPos: ['RM', 'LW'], age: 29, league: 'Bundesliga', marketValue: '€24.0M', lastIncrease: 'May 2013', goals: 13, assists: 13, cleanSheets: null, ovr: 92, archetype: 'Legend', clues: ['Scored the 89th-minute Champions League final winner at Wembley.', 'Everyone knew he would cut inside onto his left foot—nobody could stop it.', 'Dutch flying winger who suffered injuries early in the campaign.'] },
-      { id: 'p_benzema22', name: 'Karim Benzema', club: 'Real Madrid', season: '2021–22', pos: 'ST', altPos: ['CF'], age: 34, league: 'La Liga', marketValue: '€30.0M', lastIncrease: 'Mar 2022', goals: 44, assists: 15, cleanSheets: null, ovr: 94, archetype: 'Legend', clues: ['Scored back-to-back Champions League knockout hat-tricks vs PSG & Chelsea.', 'Won the 2022 Ballon d’Or at age 34.', 'Link-up play maestro wearing a bandaged right hand.'] },
-      { id: 'p_bellingham24', name: 'Jude Bellingham', club: 'Real Madrid', season: '2023–24', pos: 'CAM', altPos: ['CM', 'CF'], age: 20, league: 'La Liga', marketValue: '€180.0M', lastIncrease: 'Dec 2023', goals: 23, assists: 13, cleanSheets: null, ovr: 92, archetype: 'Superstar', clues: ['Scored twice in his debut El Clásico including a 92nd-minute winner.', 'Iconic open-arms celebration in front of the Bernabéu.', 'Signed from Borussia Dortmund at age 20.'] },
-      { id: 'p_vini24', name: 'Vinícius Júnior', club: 'Real Madrid', season: '2023–24', pos: 'LW', altPos: ['LM', 'ST'], age: 23, league: 'La Liga', marketValue: '€150.0M', lastIncrease: 'Mar 2024', goals: 24, assists: 11, cleanSheets: null, ovr: 92, archetype: 'Superstar', clues: ['Scored in his second Champions League final triumph at Wembley.', 'Electric 1v1 dribbler down the left touchline.', 'Brazilian superstar who inherited the famous #7 shirt.'] },
-      { id: 'p_aguero12', name: 'Sergio Agüero', club: 'Manchester City', season: '2011–12', pos: 'ST', altPos: ['CF'], age: 23, league: 'Premier League', marketValue: '€51.0M', lastIncrease: 'May 2012', goals: 30, assists: 12, cleanSheets: null, ovr: 92, archetype: 'Legend', clues: ['Scored the most famous 93:20 stoppage-time title winner in history.', 'Low center of gravity and thunderous near-post finishes.', 'Signed from Atlético Madrid in the summer of 2011.'] },
-      { id: 'p_drogba10', name: 'Didier Drogba', club: 'Chelsea', season: '2009–10', pos: 'ST', altPos: ['CF'], age: 32, league: 'Premier League', marketValue: '€32.0M', lastIncrease: 'May 2010', goals: 37, assists: 16, cleanSheets: null, ovr: 91, archetype: 'Legend', clues: ['Won the Premier League Golden Boot with 29 league goals in a Double year.', 'Bully of center-backs and clutch cup-final scorer.', 'Ivorian powerhouse striker.'] },
-      { id: 'p_rooney10', name: 'Wayne Rooney', club: 'Manchester United', season: '2009–10', pos: 'ST', altPos: ['CF', 'CAM'], age: 24, league: 'Premier League', marketValue: '€53.0M', lastIncrease: 'Mar 2010', goals: 34, assists: 7, cleanSheets: null, ovr: 91, archetype: 'Legend', clues: ['Swept PFA and FWA Player of the Year after becoming main central striker.', 'Scored four goals in a single league game against Hull City.', 'Combative English forward with fierce work rate.'] },
+      // === MULTI-ERA LEGENDS & SUPERSTARS ===
+      {
+        id: 'p_messi12', baseName: 'Lionel Messi', name: 'Lionel Messi (2011–12)', club: 'FC Barcelona', season: '2011–12',
+        pos: 'CAM', altPos: ['RW', 'ST'], age: 24, league: 'La Liga', marketValue: '€100.0M', lastIncrease: 'Jan 2012',
+        goals: 73, assists: 29, cleanSheets: null, ovr: 98,
+        clues: [
+          'Scored 50 goals in a single domestic league campaign.',
+          'Won his 3rd consecutive Ballon d’Or mid-season.',
+          'Left-footed playmaker standing 1.70m tall.',
+          'Netted 5 goals in a single Champions League knockout match vs Bayer Leverkusen.',
+          'Scored 8 hat-tricks in La Liga alone during this season.',
+          'Won the Copa del Rey, UEFA Super Cup, and FIFA Club World Cup in this cycle.'
+        ]
+      },
+      {
+        id: 'p_messi23', baseName: 'Lionel Messi', name: 'Lionel Messi (2022–23)', club: 'Paris Saint-Germain', season: '2022–23',
+        pos: 'RW', altPos: ['CAM', 'ST'], age: 35, league: 'Ligue 1', marketValue: '€45.0M', lastIncrease: 'Dec 2022',
+        goals: 21, assists: 20, cleanSheets: null, ovr: 91,
+        clues: [
+          'Captained his country to World Cup glory in Qatar mid-season, winning the Golden Ball.',
+          'Registered 16 goals and 16 assists in Ligue 1 at age 35.',
+          'Scored a brace in the World Cup Final before converting in the shootout.',
+          'Won his 8th Ballon d’Or following this campaign.',
+          'Formed an all-star front three with Neymar and Kylian Mbappé.',
+          'Played his final season in European club football before moving to MLS.'
+        ]
+      },
+      {
+        id: 'p_cr7_08', baseName: 'Cristiano Ronaldo', name: 'Cristiano Ronaldo (2007–08)', club: 'Manchester United', season: '2007–08',
+        pos: 'RW', altPos: ['LW', 'ST'], age: 23, league: 'Premier League', marketValue: '€60.0M', lastIncrease: 'May 2008',
+        goals: 42, assists: 8, cleanSheets: null, ovr: 94,
+        clues: [
+          'Won his very first Ballon d’Or and European Golden Shoe.',
+          'Scored a towering header in the Moscow Champions League Final.',
+          'Hit a famous dipping knuckleball free-kick against Portsmouth.',
+          'Scored 31 Premier League goals while wearing the iconic #7 shirt.',
+          'Transitioned from touchline step-over winger into an unstoppable goal machine.',
+          'Missed a penalty in the Champions League final shootout yet still lifted the trophy.'
+        ]
+      },
+      {
+        id: 'p_cr7_14', baseName: 'Cristiano Ronaldo', name: 'Cristiano Ronaldo (2013–14)', club: 'Real Madrid', season: '2013–14',
+        pos: 'LW', altPos: ['ST', 'LM'], age: 29, league: 'La Liga', marketValue: '€100.0M', lastIncrease: 'Oct 2013',
+        goals: 51, assists: 17, cleanSheets: null, ovr: 96,
+        clues: [
+          'Shattered the single-season Champions League goal record with 17 goals.',
+          'Completed La Décima in Lisbon, scoring the 4th goal in extra time.',
+          'Won the FIFA Ballon d’Or ahead of Lionel Messi and Manuel Neuer.',
+          'Scored a famous hat-trick in Stockholm to send Portugal to the 2014 World Cup.',
+          'Averaged more than a goal per game across all club competitions.',
+          'Renowned for explosive counter-attacking sprints off the left wing.'
+        ]
+      },
+      {
+        id: 'p_neymar15', baseName: 'Neymar Jr', name: 'Neymar Jr (2014–15)', club: 'FC Barcelona', season: '2014–15',
+        pos: 'LW', altPos: ['CAM', 'ST'], age: 23, league: 'La Liga', marketValue: '€80.0M', lastIncrease: 'Jun 2015',
+        goals: 39, assists: 10, cleanSheets: null, ovr: 93,
+        clues: [
+          'Formed one-third of the deadliest South American attacking trio ever.',
+          'Scored in both Champions League semi-final legs and the Berlin final.',
+          'Finished joint-top scorer in the Champions League with 10 goals.',
+          'Won a historic continental Treble in his second season in Spain.',
+          'Dazzling Brazilian trickster signed from Santos.',
+          'Scored in both legs of the Champions League quarter-final against PSG.'
+        ]
+      },
+      {
+        id: 'p_neymar21', baseName: 'Neymar Jr', name: 'Neymar Jr (2020–21)', club: 'Paris Saint-Germain', season: '2020–21',
+        pos: 'CAM', altPos: ['LW', 'LM'], age: 29, league: 'Ligue 1', marketValue: '€100.0M', lastIncrease: 'Apr 2021',
+        goals: 17, assists: 11, cleanSheets: null, ovr: 91,
+        clues: [
+          'Dazzled in a Champions League quarter-final tie against Bayern Munich.',
+          'Operated mostly as a central #10 creator rather than pure touchline winger.',
+          'Won the Coupe de France while dealing with mid-season adductor injuries.',
+          'Averaged over 4 successful dribbles per 90 minutes in Europe.',
+          'Brazilian superstar wearing #10 in Paris.',
+          'Reached the Copa América final with Brazil at the end of the season.'
+        ]
+      },
+      {
+        id: 'p_lewy13', baseName: 'Robert Lewandowski', name: 'Robert Lewandowski (2012–13)', club: 'Borussia Dortmund', season: '2012–13',
+        pos: 'ST', altPos: ['CAM'], age: 24, league: 'Bundesliga', marketValue: '€39.0M', lastIncrease: 'May 2013',
+        goals: 36, assists: 13, cleanSheets: null, ovr: 89,
+        clues: [
+          'Scored 4 goals in a single Champions League semi-final match against Real Madrid.',
+          'Spearheaded Jürgen Klopp’s counter-pressing side to Wembley.',
+          'Scored in 12 consecutive Bundesliga matches during the campaign.',
+          'Polish #9 known for clinical two-footed finishing and hold-up play.',
+          'Formed a lethal partnership with Marco Reus and Mario Götze.',
+          'Runner-up in both the Bundesliga and Champions League.'
+        ]
+      },
+      {
+        id: 'p_lewy20', baseName: 'Robert Lewandowski', name: 'Robert Lewandowski (2019–20)', club: 'Bayern Munich', season: '2019–20',
+        pos: 'ST', altPos: [], age: 31, league: 'Bundesliga', marketValue: '€70.0M', lastIncrease: 'Dec 2019',
+        goals: 55, assists: 10, cleanSheets: null, ovr: 95,
+        clues: [
+          'Top scorer in League, Domestic Cup, and Champions League in a Treble year.',
+          'Scored 15 goals in just 10 Champions League appearances.',
+          'Scored 4 goals in 14 minutes away at Red Star Belgrade.',
+          'Won FIFA The Best Men’s Player award in 2020.',
+          'Netted 34 goals in 31 Bundesliga appearances.',
+          'Unstoppable penalty-box striker in peak physical condition at age 31.'
+        ]
+      },
+      {
+        id: 'p_mbappe18', baseName: 'Kylian Mbappé', name: 'Kylian Mbappé (2017–18)', club: 'Paris Saint-Germain', season: '2017–18',
+        pos: 'RW', altPos: ['ST', 'LW'], age: 19, league: 'Ligue 1', marketValue: '€120.0M', lastIncrease: 'Jul 2018',
+        goals: 21, assists: 16, cleanSheets: null, ovr: 88,
+        clues: [
+          'Became the first teenager since Pelé to score in a World Cup Final that summer.',
+          'Won the inaugural Kopa Trophy as the world’s best U-21 player.',
+          'Joined PSG initially on loan from AS Monaco before a €180M permanent deal.',
+          'Wore #29 during his debut season in Paris.',
+          'Won a domestic quadruple in France as an 18/19-year-old.',
+          'Blistering acceleration down the right flank.'
+        ]
+      },
+      {
+        id: 'p_mbappe24', baseName: 'Kylian Mbappé', name: 'Kylian Mbappé (2023–24)', club: 'Paris Saint-Germain', season: '2023–24',
+        pos: 'ST', altPos: ['LW'], age: 25, league: 'Ligue 1', marketValue: '€180.0M', lastIncrease: 'Dec 2023',
+        goals: 44, assists: 10, cleanSheets: null, ovr: 94,
+        clues: [
+          'Finished as joint-top scorer in the Champions League (8 goals).',
+          'Won his 6th consecutive Ligue 1 Golden Boot in his final season in France.',
+          'Scored a hat-trick against Barcelona in the Champions League quarter-finals.',
+          'Departed for Real Madrid on a free transfer at the end of the campaign.',
+          'French national team captain with explosive near-post finishing.',
+          'Hit 44 goals across 48 club appearances.'
+        ]
+      },
+      {
+        id: 'p_modric18', baseName: 'Luka Modrić', name: 'Luka Modrić (2017–18)', club: 'Real Madrid', season: '2017–18',
+        pos: 'CM', altPos: ['CAM', 'CDM'], age: 32, league: 'La Liga', marketValue: '€25.0M', lastIncrease: 'Jul 2018',
+        goals: 2, assists: 8, cleanSheets: null, ovr: 93,
+        clues: [
+          'Broke the 10-year Messi–Ronaldo Ballon d’Or duopoly.',
+          'Won his 3rd consecutive Champions League title in Kyiv.',
+          'Won the 2018 World Cup Golden Ball after leading Croatia to the final.',
+          'Master of the outside-of-the-boot trivela pass.',
+          'Tireless box-to-box metronome wearing #10.',
+          'Few raw goals/assists, yet voted best footballer on the planet.'
+        ]
+      },
+      {
+        id: 'p_modric22', baseName: 'Luka Modrić', name: 'Luka Modrić (2021–22)', club: 'Real Madrid', season: '2021–22',
+        pos: 'CM', altPos: ['CAM'], age: 36, league: 'La Liga', marketValue: '€10.0M', lastIncrease: 'May 2022',
+        goals: 3, assists: 12, cleanSheets: null, ovr: 90,
+        clues: [
+          'Delivered an iconic outside-of-the-boot assist vs Chelsea at age 36.',
+          'Won his 5th Champions League crown in Paris.',
+          'Made a heroic recovery tackle on Messi during a 3–1 comeback vs PSG.',
+          'Age-defying Croatian midfield maestro.',
+          'Won both La Liga and the Champions League in the same season.',
+          'Dictated tempo alongside Toni Kroos and Casemiro.'
+        ]
+      },
+      {
+        id: 'p_ramos14', baseName: 'Sergio Ramos', name: 'Sergio Ramos (2013–14)', club: 'Real Madrid', season: '2013–14',
+        pos: 'CB', altPos: ['RB'], age: 28, league: 'La Liga', marketValue: '€40.0M', lastIncrease: 'May 2014',
+        goals: 7, assists: 3, cleanSheets: 18, ovr: 92,
+        clues: [
+          'Scored the iconic 92:48 equalizer header in the Champions League final.',
+          'Netted two headers in Munich in the Champions League semi-final.',
+          'Collected 11 yellow cards and 2 red cards alongside clutch goals.',
+          'Fierce Spanish center-back leader with elite aerial timing.',
+          'Helped end his club’s 12-year wait for a 10th European Cup.',
+          'Converted from right-back earlier in his career into a world-class CB.'
+        ]
+      },
+      {
+        id: 'p_ramos20', baseName: 'Sergio Ramos', name: 'Sergio Ramos (2019–20)', club: 'Real Madrid', season: '2019–20',
+        pos: 'CB', altPos: [], age: 34, league: 'La Liga', marketValue: '€14.5M', lastIncrease: 'Jul 2020',
+        goals: 13, assists: 1, cleanSheets: 19, ovr: 89,
+        clues: [
+          'Scored 11 league goals as a center-back—including 6 post-lockdown penalties.',
+          'Captained the best defense in La Liga (only 25 goals conceded).',
+          'Became the highest-scoring defender in La Liga history during this season.',
+          'Flawless Panenka penalty taker under extreme title pressure.',
+          'Lifted his 5th La Liga trophy at age 34.',
+          'Commanding aerial presence in both boxes.'
+        ]
+      },
+      {
+        id: 'p_henry04', baseName: 'Thierry Henry', name: 'Thierry Henry (2003–04)', club: 'Arsenal', season: '2003–04',
+        pos: 'ST', altPos: ['LW'], age: 26, league: 'Premier League', marketValue: '€45.0M', lastIncrease: 'May 2004',
+        goals: 39, assists: 15, cleanSheets: null, ovr: 95,
+        clues: [
+          'Spearheaded an entire 38-game unbeaten Premier League season.',
+          'Won the European Golden Shoe with 30 league goals.',
+          'Scored a famous solo dribble goal against Liverpool at Highbury.',
+          'Signature right-footed curled finish into the far bottom corner.',
+          'French striker converted from a winger by Arsène Wenger.',
+          'Runner-up in FIFA World Player of the Year voting.'
+        ]
+      },
+      {
+        id: 'p_kaka07', baseName: 'Kaká', name: 'Kaká (2006–07)', club: 'AC Milan', season: '2006–07',
+        pos: 'CAM', altPos: ['CM'], age: 25, league: 'Serie A', marketValue: '€55.0M', lastIncrease: 'May 2007',
+        goals: 18, assists: 11, cleanSheets: null, ovr: 94,
+        clues: [
+          'Finished as Champions League top scorer from midfield (10 goals).',
+          'Scored a famous solo goal at Old Trafford where two defenders collided.',
+          'Last player to win the Ballon d’Or before the Messi–Ronaldo era.',
+          'Gliding upright dribbler with explosive long-stride acceleration.',
+          'Avenged the 2005 Istanbul final by beating Liverpool in Athens.',
+          'Brazilian #22 adored at San Siro.'
+        ]
+      },
+      {
+        id: 'p_haaland23', baseName: 'Erling Haaland', name: 'Erling Haaland (2022–23)', club: 'Manchester City', season: '2022–23',
+        pos: 'ST', altPos: [], age: 22, league: 'Premier League', marketValue: '€170.0M', lastIncrease: 'Nov 2022',
+        goals: 52, assists: 9, cleanSheets: null, ovr: 94,
+        clues: [
+          'Broke the all-time Premier League single-season scoring record (36 league goals).',
+          'Won a continental Treble in his debut season in England.',
+          'Scored 5 goals in a single Champions League match vs RB Leipzig.',
+          'Born in Leeds; towering Norwegian left-footed finisher.',
+          'Scored 3 consecutive home Premier League hat-tricks.',
+          'Won UEFA Men’s Player of the Year.'
+        ]
+      },
+      {
+        id: 'p_suarez14', baseName: 'Luis Suárez', name: 'Luis Suárez (2013–14)', club: 'Liverpool', season: '2013–14',
+        pos: 'ST', altPos: ['RW'], age: 27, league: 'Premier League', marketValue: '€52.0M', lastIncrease: 'Mar 2014',
+        goals: 31, assists: 17, cleanSheets: null, ovr: 93,
+        clues: [
+          'Scored 31 league goals despite missing the first 5 matches via suspension.',
+          'Did not take a single penalty all league season.',
+          'Scored 4 goals including a 40-yard volley against Norwich City.',
+          'Shared the European Golden Shoe with Cristiano Ronaldo.',
+          'Relentless nutmeg specialist with fierce pressing.',
+          'Swept PFA and FWA Player of the Year awards.'
+        ]
+      },
+      {
+        id: 'p_zidane02', baseName: 'Zinedine Zidane', name: 'Zinedine Zidane (2001–02)', club: 'Real Madrid', season: '2001–02',
+        pos: 'CAM', altPos: ['CM', 'LM'], age: 29, league: 'La Liga', marketValue: '€48.0M', lastIncrease: 'Aug 2001',
+        goals: 12, assists: 15, cleanSheets: null, ovr: 96,
+        clues: [
+          'Scored arguably the greatest Champions League final volley in Glasgow.',
+          'World-record €77.5M transfer signing at the start of this campaign.',
+          'Master of the Marseille roulette 360-degree turn.',
+          'Glided effortlessly with velvet first touch in #5 shirt.',
+          'French World Cup and Euro winner.',
+          'Struck the Hampden Park winner with his weaker left foot.'
+        ]
+      },
+      {
+        id: 'p_salah18', baseName: 'Mohamed Salah', name: 'Mohamed Salah (2017–18)', club: 'Liverpool', season: '2017–18',
+        pos: 'RW', altPos: ['RM', 'ST'], age: 25, league: 'Premier League', marketValue: '€80.0M', lastIncrease: 'Mar 2018',
+        goals: 44, assists: 16, cleanSheets: null, ovr: 92,
+        clues: [
+          'Returned to England after Serie A spells and broke the 38-game PL goal record (32).',
+          'Won the FIFA Puskás Award for a Merseyside derby curler.',
+          'Left-footed inverted winger nicknamed the Egyptian King.',
+          'Scored 4 goals in a snowy home game against Watford.',
+          'Reached the Champions League final in Kyiv.',
+          'Swept PFA Player of the Year and the PL Golden Boot.'
+        ]
+      },
+      {
+        id: 'p_kdb20', baseName: 'Kevin De Bruyne', name: 'Kevin De Bruyne (2019–20)', club: 'Manchester City', season: '2019–20',
+        pos: 'CM', altPos: ['CAM', 'RW'], age: 28, league: 'Premier League', marketValue: '€120.0M', lastIncrease: 'Dec 2019',
+        goals: 16, assists: 23, cleanSheets: null, ovr: 93,
+        clues: [
+          'Equaled Thierry Henry’s single-season Premier League assist record (20).',
+          'Won PFA Players’ Player of the Year.',
+          'Belgian two-footed crossing and through-ball virtuoso.',
+          'Scored a thunderous half-volley at St James’ Park.',
+          'Created 136 chances in the league alone—highest in Europe.',
+          'Wears #17 and whips Whipped low crosses from the right half-space.'
+        ]
+      },
+      {
+        id: 'p_bale13', baseName: 'Gareth Bale', name: 'Gareth Bale (2012–13)', club: 'Tottenham Hotspur', season: '2012–13',
+        pos: 'LW', altPos: ['RW', 'CAM', 'LM'], age: 23, league: 'Premier League', marketValue: '€50.0M', lastIncrease: 'May 2013',
+        goals: 26, assists: 15, cleanSheets: null, ovr: 91,
+        clues: [
+          'Swept PFA Player, Young Player, and FWA Footballer of the Year.',
+          'Converted from left-back into an unstoppable long-range shooter.',
+          'Earned a world-record €100M+ transfer to Spain that summer.',
+          'Scored a 90th-minute 25-yard winner at Upton Park.',
+          'Welsh winger famous for knuckleball free-kicks and searing pace.',
+          'Scored 21 Premier League goals without a single penalty.'
+        ]
+      },
+      {
+        id: 'p_iniesta11', baseName: 'Andrés Iniesta', name: 'Andrés Iniesta (2010–11)', club: 'FC Barcelona', season: '2010–11',
+        pos: 'CM', altPos: ['CAM', 'LW'], age: 27, league: 'La Liga', marketValue: '€65.0M', lastIncrease: 'Jan 2011',
+        goals: 9, assists: 15, cleanSheets: null, ovr: 94,
+        clues: [
+          'Entered the season fresh off scoring the 2010 World Cup final winning goal.',
+          'Finished runner-up for the 2010 Ballon d’Or.',
+          'Master of la croqueta close control in tight spaces.',
+          'Won La Liga and the Champions League at Wembley.',
+          'La Masia graduate who rarely ever lost possession.',
+          'Formed an all-time midfield trio with Xavi and Busquets.'
+        ]
+      },
+      {
+        id: 'p_xavi09', baseName: 'Xavi Hernández', name: 'Xavi Hernández (2008–09)', club: 'FC Barcelona', season: '2008–09',
+        pos: 'CM', altPos: ['CAM', 'CDM'], age: 29, league: 'La Liga', marketValue: '€50.0M', lastIncrease: 'May 2009',
+        goals: 10, assists: 29, cleanSheets: null, ovr: 94,
+        clues: [
+          'Provided 4 assists in a single 6–2 El Clásico demolition at the Bernabéu.',
+          'Completed over 93% of his passes in a historic Sextuple season.',
+          'Assisted Lionel Messi’s header in the Rome Champions League Final.',
+          '360-degree shoulder-scanning midfield architect.',
+          'Won UEFA Champions League Midfielder of the Season.',
+          'Engine room of Pep Guardiola’s tiki-taka revolution.'
+        ]
+      },
+      {
+        id: 'p_robben13', baseName: 'Arjen Robben', name: 'Arjen Robben (2012–13)', club: 'Bayern Munich', season: '2012–13',
+        pos: 'RW', altPos: ['RM', 'LW'], age: 29, league: 'Bundesliga', marketValue: '€24.0M', lastIncrease: 'May 2013',
+        goals: 13, assists: 13, cleanSheets: null, ovr: 92,
+        clues: [
+          'Scored the 89th-minute Champions League final winner at Wembley.',
+          'Everyone knew he would cut inside onto his left foot—nobody could stop it.',
+          'Dutch flying winger who overcame early-season injuries to win a Treble.',
+          'Scored in both semi-final legs against Barcelona.',
+          'Named Man of the Match in the 2013 Champions League Final.',
+          'Formed "Robbery" on the wings with Franck Ribéry.'
+        ]
+      },
+      {
+        id: 'p_benzema22', baseName: 'Karim Benzema', name: 'Karim Benzema (2021–22)', club: 'Real Madrid', season: '2021–22',
+        pos: 'ST', altPos: [], age: 34, league: 'La Liga', marketValue: '€30.0M', lastIncrease: 'Mar 2022',
+        goals: 44, assists: 15, cleanSheets: null, ovr: 94,
+        clues: [
+          'Scored back-to-back Champions League knockout hat-tricks vs PSG and Chelsea.',
+          'Won the 2022 Ballon d’Or at age 34.',
+          'Link-up play maestro wearing a bandaged right hand.',
+          'Finished top scorer in both La Liga (27) and Champions League (15).',
+          'Scored a bold Panenka penalty away at Manchester City in the semi-final.',
+          'French #9 who stepped into the main leadership role.'
+        ]
+      },
+      {
+        id: 'p_bellingham24', baseName: 'Jude Bellingham', name: 'Jude Bellingham (2023–24)', club: 'Real Madrid', season: '2023–24',
+        pos: 'CAM', altPos: ['CM', 'ST'], age: 20, league: 'La Liga', marketValue: '€180.0M', lastIncrease: 'Dec 2023',
+        goals: 23, assists: 13, cleanSheets: null, ovr: 92,
+        clues: [
+          'Scored twice in his debut El Clásico including a 92nd-minute winner.',
+          'Iconic open-arms celebration in front of the Bernabéu.',
+          'Signed from Borussia Dortmund at age 20 and wore #5.',
+          'Won La Liga Player of the Season in his debut campaign.',
+          'Lifted the Champions League at Wembley against his former club.',
+          'English box-crashing attacking midfielder.'
+        ]
+      },
+      {
+        id: 'p_vini24', baseName: 'Vinícius Júnior', name: 'Vinícius Júnior (2023–24)', club: 'Real Madrid', season: '2023–24',
+        pos: 'LW', altPos: ['LM', 'ST'], age: 23, league: 'La Liga', marketValue: '€150.0M', lastIncrease: 'Mar 2024',
+        goals: 24, assists: 11, cleanSheets: null, ovr: 92,
+        clues: [
+          'Scored in his second Champions League final triumph at Wembley.',
+          'Scored a first-half hat-trick against Barcelona in the Supercopa final.',
+          'Electric 1v1 dribbler down the left touchline.',
+          'Brazilian superstar who inherited the famous #7 shirt.',
+          'Named UEFA Champions League Player of the Season.',
+          'Runner-up in the 2024 Ballon d’Or.'
+        ]
+      },
+      {
+        id: 'p_aguero12', baseName: 'Sergio Agüero', name: 'Sergio Agüero (2011–12)', club: 'Manchester City', season: '2011–12',
+        pos: 'ST', altPos: [], age: 23, league: 'Premier League', marketValue: '€51.0M', lastIncrease: 'May 2012',
+        goals: 30, assists: 12, cleanSheets: null, ovr: 92,
+        clues: [
+          'Scored the most famous 93:20 stoppage-time title winner in Premier League history.',
+          'Low center of gravity and thunderous near-post finishes.',
+          'Signed from Atlético Madrid in the summer of 2011.',
+          'Scored 23 Premier League goals in his debut season in England.',
+          'Delivered his club’s first top-flight league title in 44 years.',
+          'Argentine #16 with explosive short-burst agility.'
+        ]
+      },
+      {
+        id: 'p_drogba10', baseName: 'Didier Drogba', name: 'Didier Drogba (2009–10)', club: 'Chelsea', season: '2009–10',
+        pos: 'ST', altPos: [], age: 32, league: 'Premier League', marketValue: '€32.0M', lastIncrease: 'May 2010',
+        goals: 37, assists: 16, cleanSheets: null, ovr: 91,
+        clues: [
+          'Won the Premier League Golden Boot with 29 league goals in a Double year.',
+          'Scored a hat-trick on the final day in an 8–0 title-clinching win.',
+          'Scored the free-kick winner in the FA Cup Final at Wembley.',
+          'Bully of center-backs with devastating hold-up strength.',
+          'Ivorian powerhouse striker wearing #11.',
+          'Spearheaded Carlo Ancelotti’s 103-goal Premier League attack.'
+        ]
+      },
+      {
+        id: 'p_rooney10', baseName: 'Wayne Rooney', name: 'Wayne Rooney (2009–10)', club: 'Manchester United', season: '2009–10',
+        pos: 'ST', altPos: ['CAM'], age: 24, league: 'Premier League', marketValue: '€53.0M', lastIncrease: 'Mar 2010',
+        goals: 34, assists: 7, cleanSheets: null, ovr: 91,
+        clues: [
+          'Swept PFA and FWA Player of the Year after becoming main central striker.',
+          'Scored four goals in a single league game against Hull City.',
+          'Combative English forward with fierce work rate and long-range strikes.',
+          'Scored 26 Premier League goals—many with pinpoint headers.',
+          'Stepped up immediately after Cristiano Ronaldo departed for Spain.',
+          'Wore #10 at Old Trafford.'
+        ]
+      },
+      {
+        id: 'p_hazard19', baseName: 'Eden Hazard', name: 'Eden Hazard (2018–19)', club: 'Chelsea', season: '2018–19',
+        pos: 'LW', altPos: ['CAM', 'LM'], age: 28, league: 'Premier League', marketValue: '€150.0M', lastIncrease: 'Dec 2018',
+        goals: 21, assists: 17, cleanSheets: null, ovr: 92,
+        clues: [
+          'Led the Premier League in assists (15) while scoring 16 league goals.',
+          'Scored twice and assisted once in his farewell Europa League Final win.',
+          'Famous solo dribble goal at Anfield in the League Cup.',
+          'Unshakeable low-center-of-gravity Belgian dribbler.',
+          'Earned a €100M+ dream move to Real Madrid that summer.',
+          'Carried Maurizio Sarri’s attack almost single-handedly.'
+        ]
+      },
+      {
+        id: 'p_gerrard09', baseName: 'Steven Gerrard', name: 'Steven Gerrard (2008–09)', club: 'Liverpool', season: '2008–09',
+        pos: 'CAM', altPos: ['CM', 'RM'], age: 28, league: 'Premier League', marketValue: '€48.0M', lastIncrease: 'May 2009',
+        goals: 24, assists: 13, cleanSheets: null, ovr: 91,
+        clues: [
+          'Won FWA Footballer of the Year playing just behind Fernando Torres.',
+          'Scored in a 4–1 demolition of Manchester United at Old Trafford.',
+          'Netted a hat-trick against Aston Villa at Anfield.',
+          'Thunderous long-range shooting and Hollywood diagonal passes.',
+          'Captained his boyhood Merseyside club in #8.',
+          'Finished 2nd in the Premier League with 86 points.'
+        ]
+      },
+      {
+        id: 'p_lampard10', baseName: 'Frank Lampard', name: 'Frank Lampard (2009–10)', club: 'Chelsea', season: '2009–10',
+        pos: 'CM', altPos: ['CAM'], age: 31, league: 'Premier League', marketValue: '€35.0M', lastIncrease: 'May 2010',
+        goals: 27, assists: 18, cleanSheets: null, ovr: 90,
+        clues: [
+          'Scored 22 Premier League goals from central midfield in a Double-winning year.',
+          'Netted 4 goals in a single league match against Aston Villa.',
+          'Master of late ghosting runs to the edge of the penalty box.',
+          'Provided 14 Premier League assists alongside 22 goals.',
+          'Ironman durability and clinical penalty taker.',
+          'Wore #8 at Stamford Bridge.'
+        ]
+      },
+      {
+        id: 'p_zlatan16', baseName: 'Zlatan Ibrahimović', name: 'Zlatan Ibrahimović (2015–16)', club: 'Paris Saint-Germain', season: '2015–16',
+        pos: 'ST', altPos: [], age: 34, league: 'Ligue 1', marketValue: '€15.0M', lastIncrease: 'May 2016',
+        goals: 50, assists: 19, cleanSheets: null, ovr: 91,
+        clues: [
+          'Scored 38 goals in 31 Ligue 1 appearances at age 34.',
+          'Said he "came like a king, left like a legend" in his farewell.',
+          '6ft 5in black-belt taekwondo striker capable of acrobatic volleys.',
+          'Scored 50 goals across all competitions in his final season in France.',
+          'Won all four domestic French trophies in a single campaign.',
+          'Swedish icon wearing #10.'
+        ]
+      },
+      {
+        id: 'p_kane24', baseName: 'Harry Kane', name: 'Harry Kane (2023–24)', club: 'Bayern Munich', season: '2023–24',
+        pos: 'ST', altPos: ['CAM'], age: 30, league: 'Bundesliga', marketValue: '€110.0M', lastIncrease: 'Dec 2023',
+        goals: 44, assists: 12, cleanSheets: null, ovr: 92,
+        clues: [
+          'Won the European Golden Shoe in his debut Bundesliga season (36 league goals).',
+          'Scored a halfway-line lob against Darmstadt.',
+          'Netted 4 Bundesliga hat-tricks in his first campaign in Germany.',
+          'England captain famous for deep-lying playmaking and lethal finishing.',
+          'Signed for €100M after breaking Tottenham’s all-time scoring record.',
+          'Joint-top scorer in the Champions League (8 goals).'
+        ]
+      },
+      {
+        id: 'p_kroos17', baseName: 'Toni Kroos', name: 'Toni Kroos (2016–17)', club: 'Real Madrid', season: '2016–17',
+        pos: 'CM', altPos: ['CDM'], age: 27, league: 'La Liga', marketValue: '€70.0M', lastIncrease: 'Jun 2017',
+        goals: 4, assists: 17, cleanSheets: null, ovr: 91,
+        clues: [
+          'Maintained a 93%+ pass completion rate while winning a La Liga & UCL Double.',
+          'Pinpoint set-piece delivery that fueled Sergio Ramos headers.',
+          'German metronome famous for wearing crisp white Adipure boots.',
+          'Provided 12 La Liga assists from deep central midfield.',
+          'Rarely sprinted, yet controlled every big European knockout game.',
+          'Wore #8 for Los Blancos.'
+        ]
+      },
+      {
+        id: 'p_reus13', baseName: 'Marco Reus', name: 'Marco Reus (2012–13)', club: 'Borussia Dortmund', season: '2012–13',
+        pos: 'LW', altPos: ['CAM', 'LM'], age: 23, league: 'Bundesliga', marketValue: '€34.0M', lastIncrease: 'May 2013',
+        goals: 19, assists: 16, cleanSheets: null, ovr: 89,
+        clues: [
+          'Returned to his boyhood club and formed a telepathic duo with Lewandowski.',
+          'Scored a stunning volley at the Bernabéu and an injury-time winner vs Málaga.',
+          'Reached the 2013 Champions League Final at Wembley.',
+          'Razor-sharp German attacker with effortless two-touch combinations.',
+          'Wore #11 in yellow and black.',
+          'Named in the Bundesliga Team of the Season.'
+        ]
+      },
 
-      // HIDDEN GEMS: SOUNDS WEAK ON STATS, ACTUALLY ELITE (89 - 95 OVR)
-      { id: 'p_kante17', name: 'N’Golo Kanté', club: 'Chelsea', season: '2016–17', pos: 'CDM', altPos: ['CM'], age: 26, league: 'Premier League', marketValue: '€50.0M', lastIncrease: 'May 2017', goals: 2, assists: 1, cleanSheets: null, ovr: 92, archetype: 'Hidden Gem', clues: ['Won back-to-back Premier League titles with two different clubs.', 'Named PFA Players’ Player of the Year despite scoring just twice.', 'Covers 70% of the earth; the rest is covered by him.'] },
-      { id: 'p_busquets11', name: 'Sergio Busquets', club: 'FC Barcelona', season: '2010–11', pos: 'CDM', altPos: ['CM', 'CB'], age: 22, league: 'La Liga', marketValue: '€30.0M', lastIncrease: 'May 2011', goals: 1, assists: 3, cleanSheets: null, ovr: 91, archetype: 'Hidden Gem', clues: ['Anchored the greatest tiki-taka midfield trio in club history.', 'Watch the game and you don’t see him; watch him and you see the whole game.', 'Single-pivot genius who rarely left the center circle.'] },
-      { id: 'p_maldini03', name: 'Paolo Maldini', club: 'AC Milan', season: '2002–03', pos: 'CB', altPos: ['LB'], age: 34, league: 'Serie A', marketValue: '€18.0M', lastIncrease: 'May 2003', goals: 2, assists: 1, cleanSheets: 21, ovr: 95, archetype: 'Hidden Gem', clues: ['Captained his boyhood club to Champions League glory at Old Trafford.', 'If he had to make a tackle, he had already made a mistake.', 'One-club Italian defensive icon.'] },
-      { id: 'p_makelele02', name: 'Claude Makélélé', club: 'Real Madrid', season: '2001–02', pos: 'CDM', altPos: ['CM'], age: 29, league: 'La Liga', marketValue: '€20.0M', lastIncrease: 'May 2002', goals: 0, assists: 2, cleanSheets: null, ovr: 90, archetype: 'Hidden Gem', clues: ['Had an entire tactical role named after him.', 'Zero goals all season, yet Galácticos collapsed when he was sold.', 'French ball-winning engine who protected four attackers.'] },
-      { id: 'p_neuer14', name: 'Manuel Neuer', club: 'Bayern Munich', season: '2013–14', pos: 'GK', altPos: [], age: 28, league: 'Bundesliga', marketValue: '€40.0M', lastIncrease: 'Jul 2014', goals: 0, assists: 0, cleanSheets: 24, ovr: 94, archetype: 'Hidden Gem', clues: ['Finished 3rd in the Ballon d’Or voting as a goalkeeper.', 'Redefined the sweeper-keeper role 35 yards off his line.', 'Won the domestic double and World Cup in 2014.'] },
-      { id: 'p_buffon06', name: 'Gianluigi Buffon', club: 'Juventus', season: '2005–06', pos: 'GK', altPos: [], age: 28, league: 'Serie A', marketValue: '€35.0M', lastIncrease: 'Jul 2006', goals: 0, assists: 0, cleanSheets: 22, ovr: 94, archetype: 'Hidden Gem', clues: ['Conceded only two goals in the entire 2006 World Cup (an own goal and a penalty).', 'Runner-up for the 2006 Ballon d’Or.', 'Commanding Italian shot-stopper with unmatched longevity.'] },
-      { id: 'p_vandijk19', name: 'Virgil van Dijk', club: 'Liverpool', season: '2018–19', pos: 'CB', altPos: [], age: 27, league: 'Premier League', marketValue: '€90.0M', lastIncrease: 'Jun 2019', goals: 6, assists: 4, cleanSheets: 26, ovr: 93, archetype: 'Hidden Gem', clues: ['Not dribbled past a single time across 50+ consecutive appearances.', 'Won UEFA Men’s Player of the Year and finished 2nd in Ballon d’Or.', 'Dominant aerial Dutch center-back.'] },
-      { id: 'p_modric18', name: 'Luka Modrić', club: 'Real Madrid', season: '2017–18', pos: 'CM', altPos: ['CAM', 'CDM'], age: 32, league: 'La Liga', marketValue: '€25.0M', lastIncrease: 'Jul 2018', goals: 2, assists: 8, cleanSheets: null, ovr: 93, archetype: 'Hidden Gem', clues: ['Won his 3rd straight Champions League and the 2018 Ballon d’Or.', 'Trivela outside-of-the-boot passing specialist.', 'Croatian midfield metronome wearing #10.'] },
-      { id: 'p_rodri24', name: 'Rodri', club: 'Manchester City', season: '2023–24', pos: 'CDM', altPos: ['CM'], age: 27, league: 'Premier League', marketValue: '€120.0M', lastIncrease: 'May 2024', goals: 9, assists: 14, cleanSheets: null, ovr: 93, archetype: 'Hidden Gem', clues: ['Went 74 consecutive club matches unbeaten across all competitions.', 'Won Euro 2024 Player of the Tournament and the 2024 Ballon d’Or.', 'Tucks his shirt in and dictates every tempo.'] },
-      { id: 'p_lahm13', name: 'Philipp Lahm', club: 'Bayern Munich', season: '2012–13', pos: 'RB', altPos: ['LB', 'CDM'], age: 29, league: 'Bundesliga', marketValue: '€30.0M', lastIncrease: 'May 2013', goals: 0, assists: 19, cleanSheets: 21, ovr: 92, archetype: 'Hidden Gem', clues: ['Captained a German club to its first-ever continental Treble.', 'Zero red cards across his entire professional career.', 'Two-footed full-back who provided 19 assists without scoring once.'] },
-      { id: 'p_ramos14', name: 'Sergio Ramos', club: 'Real Madrid', season: '2013–14', pos: 'CB', altPos: ['RB'], age: 28, league: 'La Liga', marketValue: '€40.0M', lastIncrease: 'May 2014', goals: 7, assists: 3, cleanSheets: 18, ovr: 92, archetype: 'Hidden Gem', clues: ['Scored the iconic 92:48 equalizer header in the Champions League final.', 'Collected double-digit yellow cards alongside clutch knockout goals.', 'Aggressive Spanish center-back leader.'] },
-      { id: 'p_casillas10', name: 'Iker Casillas', club: 'Real Madrid', season: '2009–10', pos: 'GK', altPos: [], age: 29, league: 'La Liga', marketValue: '€32.0M', lastIncrease: 'Jul 2010', goals: 0, assists: 0, cleanSheets: 19, ovr: 92, archetype: 'Hidden Gem', clues: ['Nicknamed "San Iker" for impossible 1v1 reflex stops.', 'Captained Spain to World Cup glory in South Africa.', 'Academy product who debuted as a teenager.'] },
-      { id: 'p_cole05', name: 'Ashley Cole', club: 'Arsenal', season: '2004–05', pos: 'LB', altPos: ['LWB'], age: 24, league: 'Premier League', marketValue: '€24.0M', lastIncrease: 'Apr 2005', goals: 2, assists: 5, cleanSheets: 17, ovr: 90, archetype: 'Hidden Gem', clues: ['Considered by Cristiano Ronaldo as his toughest career opponent.', 'Tenacious recovery speed and goal-line clearances.', 'Premier League’s benchmark left-back of the 2000s.'] },
-      { id: 'p_cafu04', name: 'Cafu', club: 'AC Milan', season: '2003–04', pos: 'RB', altPos: ['RWB', 'RM'], age: 33, league: 'Serie A', marketValue: '€12.0M', lastIncrease: 'May 2004', goals: 1, assists: 9, cleanSheets: 20, ovr: 91, archetype: 'Hidden Gem', clues: ['Two-time World Cup winner who played in three consecutive WC finals.', 'Relentless overlapping stamina down the right flank at age 33.', 'Won the Scudetto in his debut season in Milan.'] },
-      { id: 'p_xavi09', name: 'Xavi Hernández', club: 'FC Barcelona', season: '2008–09', pos: 'CM', altPos: ['CAM', 'CDM'], age: 29, league: 'La Liga', marketValue: '€50.0M', lastIncrease: 'May 2009', goals: 10, assists: 29, cleanSheets: null, ovr: 94, archetype: 'Hidden Gem', clues: ['Provided 4 assists in a single 6–2 El Clásico demolition.', 'Completed over 93% of his passes in a historic Sextuple season.', '360-degree shoulder-scanning midfield architect.'] },
-      { id: 'p_saliba24', name: 'William Saliba', club: 'Arsenal', season: '2023–24', pos: 'CB', altPos: [], age: 23, league: 'Premier League', marketValue: '€80.0M', lastIncrease: 'Mar 2024', goals: 2, assists: 1, cleanSheets: 18, ovr: 89, archetype: 'Hidden Gem', clues: ['Played every single minute of the 38-game Premier League campaign.', 'Anchored the league’s stingiest defense (29 goals conceded).', 'Calm, Rolls-Royce French center-back.'] },
+      // === HIDDEN GEMS: LOW GOALS/ASSISTS, ELITE 89–95 OVR ===
+      {
+        id: 'p_kante17', baseName: 'N’Golo Kanté', name: 'N’Golo Kanté (2016–17)', club: 'Chelsea', season: '2016–17',
+        pos: 'CDM', altPos: ['CM'], age: 26, league: 'Premier League', marketValue: '€50.0M', lastIncrease: 'May 2017',
+        goals: 2, assists: 1, cleanSheets: null, ovr: 92,
+        clues: [
+          'Won back-to-back Premier League titles with two different clubs.',
+          'Named PFA Players’ Player of the Year despite scoring just twice.',
+          '70% of the earth is covered by water; the rest is covered by him.',
+          'Led the Premier League in tackles and interceptions combined.',
+          'Humble French ball-winning dynamo wearing #7.',
+          'Scored a solo dribble goal against Manchester United at Stamford Bridge.'
+        ]
+      },
+      {
+        id: 'p_busquets11', baseName: 'Sergio Busquets', name: 'Sergio Busquets (2010–11)', club: 'FC Barcelona', season: '2010–11',
+        pos: 'CDM', altPos: ['CM', 'CB'], age: 22, league: 'La Liga', marketValue: '€30.0M', lastIncrease: 'May 2011',
+        goals: 1, assists: 3, cleanSheets: null, ovr: 91,
+        clues: [
+          'Anchored the greatest tiki-taka midfield trio in club history.',
+          'Watch the game and you don’t see him; watch him and you see the whole game.',
+          'Single-pivot genius who broke pressing traps with body feints.',
+          'Won La Liga and the Champions League at age 22.',
+          'Completed 94.5% of his passes across the season.',
+          'La Masia holding midfielder wearing #16.'
+        ]
+      },
+      {
+        id: 'p_maldini03', baseName: 'Paolo Maldini', name: 'Paolo Maldini (2002–03)', club: 'AC Milan', season: '2002–03',
+        pos: 'CB', altPos: ['LB'], age: 34, league: 'Serie A', marketValue: '€18.0M', lastIncrease: 'May 2003',
+        goals: 2, assists: 1, cleanSheets: 21, ovr: 95,
+        clues: [
+          'Captained his boyhood club to Champions League glory at Old Trafford.',
+          'If he had to make a tackle, he had already made a mistake.',
+          'Named Man of the Match in the 2003 Champions League Final.',
+          'Finished 3rd in the 2003 Ballon d’Or voting.',
+          'One-club Italian defensive icon wearing the retired #3 shirt.',
+          'Two-footed defender equally legendary at LB and CB.'
+        ]
+      },
+      {
+        id: 'p_makelele02', baseName: 'Claude Makélélé', name: 'Claude Makélélé (2001–02)', club: 'Real Madrid', season: '2001–02',
+        pos: 'CDM', altPos: ['CM'], age: 29, league: 'La Liga', marketValue: '€20.0M', lastIncrease: 'May 2002',
+        goals: 0, assists: 2, cleanSheets: null, ovr: 90,
+        clues: [
+          'Had an entire tactical midfield role named after him.',
+          'Zero goals all season, yet the Galácticos collapsed when he was sold.',
+          'French ball-winning engine who protected Zidane, Figo, and Raúl.',
+          'Won the 2002 Champions League Final in Glasgow.',
+          'Zidane famously said: "Why put another layer of gold paint on the Bentley when you are losing the entire engine?"',
+          'Tireless short-passing destroyer.'
+        ]
+      },
+      {
+        id: 'p_neuer14', baseName: 'Manuel Neuer', name: 'Manuel Neuer (2013–14)', club: 'Bayern Munich', season: '2013–14',
+        pos: 'GK', altPos: [], age: 28, league: 'Bundesliga', marketValue: '€40.0M', lastIncrease: 'Jul 2014',
+        goals: 0, assists: 0, cleanSheets: 24, ovr: 94,
+        clues: [
+          'Finished 3rd in the Ballon d’Or voting as a goalkeeper.',
+          'Redefined the sweeper-keeper role 35 yards off his line vs Algeria.',
+          'Won the domestic double and the 2014 FIFA World Cup.',
+          'Won the World Cup Golden Glove in Brazil.',
+          'Commanding 6ft 4in German shot-stopper with elite distribution.',
+          'Kept 24 clean sheets across all club competitions.'
+        ]
+      },
+      {
+        id: 'p_buffon06', baseName: 'Gianluigi Buffon', name: 'Gianluigi Buffon (2005–06)', club: 'Juventus', season: '2005–06',
+        pos: 'GK', altPos: [], age: 28, league: 'Serie A', marketValue: '€35.0M', lastIncrease: 'Jul 2006',
+        goals: 0, assists: 0, cleanSheets: 22, ovr: 94,
+        clues: [
+          'Conceded only two goals in the entire 2006 World Cup (an own goal and a penalty).',
+          'Finished runner-up for the 2006 Ballon d’Or.',
+          'Made a legendary reflex save against Zidane’s extra-time header in Berlin.',
+          'Commanding Italian #1 with unmatched positioning.',
+          'Won the Yashin Award at the 2006 World Cup.',
+          'Stayed loyal to his club in Turin despite relegation that summer.'
+        ]
+      },
+      {
+        id: 'p_vandijk19', baseName: 'Virgil van Dijk', name: 'Virgil van Dijk (2018–19)', club: 'Liverpool', season: '2018–19',
+        pos: 'CB', altPos: [], age: 27, league: 'Premier League', marketValue: '€90.0M', lastIncrease: 'Jun 2019',
+        goals: 6, assists: 4, cleanSheets: 26, ovr: 93,
+        clues: [
+          'Not dribbled past a single time across 50+ consecutive appearances.',
+          'Won UEFA Men’s Player of the Year and finished 2nd in Ballon d’Or by 7 points.',
+          'Named Man of the Match in the 2019 Champions League Final in Madrid.',
+          'Won PFA Players’ Player of the Year as a center-back.',
+          'Dominant aerial Dutch defender wearing #4.',
+          'Anchored a defense that kept 21 Premier League clean sheets.'
+        ]
+      },
+      {
+        id: 'p_rodri24', baseName: 'Rodri', name: 'Rodri (2023–24)', club: 'Manchester City', season: '2023–24',
+        pos: 'CDM', altPos: ['CM'], age: 27, league: 'Premier League', marketValue: '€120.0M', lastIncrease: 'May 2024',
+        goals: 9, assists: 14, cleanSheets: null, ovr: 93,
+        clues: [
+          'Went 74 consecutive club matches unbeaten across all competitions.',
+          'Won Euro 2024 Player of the Tournament and the 2024 Ballon d’Or.',
+          'Tucks his shirt in and dictates every single match tempo.',
+          'Scored 9 goals and added 14 assists from holding midfield.',
+          'Spanish #16 with elite press resistance and long-range strikes.',
+          'Lifted a historic 4th consecutive Premier League title.'
+        ]
+      },
+      {
+        id: 'p_lahm13', baseName: 'Philipp Lahm', name: 'Philipp Lahm (2012–13)', club: 'Bayern Munich', season: '2012–13',
+        pos: 'RB', altPos: ['LB', 'CDM'], age: 29, league: 'Bundesliga', marketValue: '€30.0M', lastIncrease: 'May 2013',
+        goals: 0, assists: 19, cleanSheets: 21, ovr: 92,
+        clues: [
+          'Captained a German club to its first-ever continental Treble.',
+          'Zero red cards across his entire professional career.',
+          'Two-footed full-back who provided 19 assists without scoring once.',
+          'Pep Guardiola famously called him "the most intelligent player I have ever coached."',
+          'Bavarian academy product wearing #21.',
+          'Equally world-class at right-back, left-back, or defensive midfield.'
+        ]
+      },
+      {
+        id: 'p_casillas10', baseName: 'Iker Casillas', name: 'Iker Casillas (2009–10)', club: 'Real Madrid', season: '2009–10',
+        pos: 'GK', altPos: [], age: 29, league: 'La Liga', marketValue: '€32.0M', lastIncrease: 'Jul 2010',
+        goals: 0, assists: 0, cleanSheets: 19, ovr: 92,
+        clues: [
+          'Nicknamed "San Iker" for impossible 1v1 reflex stops.',
+          'Made a famous toe-poke 1v1 save against Arjen Robben in the 2010 World Cup Final.',
+          'Captained Spain to their first-ever World Cup trophy in South Africa.',
+          'Academy product who debuted for Los Blancos as a teenager.',
+          'Won the 2010 World Cup Golden Glove.',
+          'Lightning-quick cat-like agility on his line.'
+        ]
+      },
+      {
+        id: 'p_cole05', baseName: 'Ashley Cole', name: 'Ashley Cole (2004–05)', club: 'Arsenal', season: '2004–05',
+        pos: 'LB', altPos: [], age: 24, league: 'Premier League', marketValue: '€24.0M', lastIncrease: 'Apr 2005',
+        goals: 2, assists: 5, cleanSheets: 17, ovr: 90,
+        clues: [
+          'Considered by Cristiano Ronaldo as his toughest career opponent.',
+          'Tenacious recovery speed and acrobatic goal-line clearances.',
+          'Premier League’s benchmark left-back of the 2000s.',
+          'Won the FA Cup in 2005, scoring in the penalty shootout.',
+          'Named in the PFA Premier League Team of the Year.',
+          'English #3 with relentless overlapping energy.'
+        ]
+      },
+      {
+        id: 'p_cafu04', baseName: 'Cafu', name: 'Cafu (2003–04)', club: 'AC Milan', season: '2003–04',
+        pos: 'RB', altPos: ['RM'], age: 33, league: 'Serie A', marketValue: '€12.0M', lastIncrease: 'May 2004',
+        goals: 1, assists: 9, cleanSheets: 20, ovr: 91,
+        clues: [
+          'Two-time World Cup winner who played in three consecutive WC finals.',
+          'Nicknamed "Il Pendolino" (The Express Train) for his stamina at age 33.',
+          'Won the Serie A Scudetto in his debut season in Milan.',
+          'Brazilian right-back who bombed up and down the touchline for 90 minutes.',
+          'Wore #2 at San Siro.',
+          'Provided 9 assists from right-back.'
+        ]
+      },
+      {
+        id: 'p_pique11', baseName: 'Gerard Piqué', name: 'Gerard Piqué (2010–11)', club: 'FC Barcelona', season: '2010–11',
+        pos: 'CB', altPos: [], age: 24, league: 'La Liga', marketValue: '€38.0M', lastIncrease: 'May 2011',
+        goals: 4, assists: 1, cleanSheets: 22, ovr: 90,
+        clues: [
+          'Ball-playing 6ft 4in center-back who won La Liga & UCL after winning the 2010 World Cup.',
+          'Formed an iconic center-back partnership with Carles Puyol.',
+          'Celebrated a 5–0 El Clásico win with his famous "manita" five-finger gesture.',
+          'La Masia graduate who returned from Manchester United.',
+          'Scored in the Champions League knockout stages.',
+          'Wore #3 at Camp Nou.'
+        ]
+      },
+      {
+        id: 'p_casemiro17', baseName: 'Casemiro', name: 'Casemiro (2016–17)', club: 'Real Madrid', season: '2016–17',
+        pos: 'CDM', altPos: ['CM'], age: 25, league: 'La Liga', marketValue: '€30.0M', lastIncrease: 'Jun 2017',
+        goals: 6, assists: 4, cleanSheets: null, ovr: 89,
+        clues: [
+          'Scored a 30-yard deflected screamer in the 2017 Champions League Final in Cardiff.',
+          'Completed the legendary "KCM" midfield trio with Kroos and Modrić.',
+          'Brazilian destroyer who broke up counter-attacks relentlessly.',
+          'Also scored a stunning volley against Napoli in the Round of 16.',
+          'Won his 3rd Champions League title at age 25.',
+          'Wore #14 for Los Blancos.'
+        ]
+      },
+      {
+        id: 'p_saliba24', baseName: 'William Saliba', name: 'William Saliba (2023–24)', club: 'Arsenal', season: '2023–24',
+        pos: 'CB', altPos: [], age: 23, league: 'Premier League', marketValue: '€80.0M', lastIncrease: 'Mar 2024',
+        goals: 2, assists: 1, cleanSheets: 18, ovr: 89,
+        clues: [
+          'Played every single minute of the 38-game Premier League campaign.',
+          'Anchored the league’s stingiest defense (only 29 goals conceded).',
+          'Calm, Rolls-Royce French center-back wearing #2.',
+          'Named in the PFA Premier League Team of the Year.',
+          'Kept Erling Haaland quiet at the Etihad in a 0–0 draw.',
+          'Dominated 1v1 recovery duels in high-line pressing.'
+        ]
+      },
+      {
+        id: 'p_dembele17', baseName: 'Mousa Dembélé', name: 'Mousa Dembélé (2016–17)', club: 'Tottenham Hotspur', season: '2016–17',
+        pos: 'CM', altPos: ['CDM', 'CAM'], age: 29, league: 'Premier League', marketValue: '€18.0M', lastIncrease: 'Apr 2017',
+        goals: 1, assists: 2, cleanSheets: null, ovr: 88,
+        clues: [
+          'Every teammate called him the most press-resistant player they ever trained with.',
+          'Glided past three tacklers using pure upper-body balance.',
+          'Barely any goals or assists, pure midfield dominance at White Hart Lane.',
+          'Anchored an unbeaten home Premier League campaign (17 wins, 2 draws).',
+          'Belgian powerhouse wearing #19.',
+          'Completed over 92% of his dribbles in midfield.'
+        ]
+      },
+      {
+        id: 'p_fernandinho18', baseName: 'Fernandinho', name: 'Fernandinho (2017–18)', club: 'Manchester City', season: '2017–18',
+        pos: 'CDM', altPos: ['CM', 'CB'], age: 32, league: 'Premier League', marketValue: '€15.0M', lastIncrease: 'May 2018',
+        goals: 5, assists: 4, cleanSheets: null, ovr: 88,
+        clues: [
+          'Engine of the historic 100-point "Centurions" Premier League campaign.',
+          'Master of tactical fouls to stop counter-attacks before they started.',
+          'Brazilian defensive midfielder trusted blindly by Pep Guardiola.',
+          'Allowed Kevin De Bruyne and David Silva total attacking freedom.',
+          'Scored a 25-yard rocket against Stoke City in a 7–2 win.',
+          'Wore #25 at the Etihad.'
+        ]
+      },
+      {
+        id: 'p_alisson20', baseName: 'Alisson Becker', name: 'Alisson Becker (2019–20)', club: 'Liverpool', season: '2019–20',
+        pos: 'GK', altPos: [], age: 27, league: 'Premier League', marketValue: '€80.0M', lastIncrease: 'Dec 2019',
+        goals: 0, assists: 1, cleanSheets: 17, ovr: 91,
+        clues: [
+          'Ended his club’s 30-year wait for a top-flight league title.',
+          'Registered a famous stoppage-time long-ball assist vs Man Utd.',
+          'Won the inaugural Yashin Trophy just months earlier.',
+          'Brazilian #1 renowned for calm 1v1 smothering.',
+          'Conceded the fewest goals in the Premier League.',
+          'Wore #1 at Anfield.'
+        ]
+      },
+      {
+        id: 'p_terstegen19', baseName: 'Marc-André ter Stegen', name: 'Marc-André ter Stegen (2018–19)', club: 'FC Barcelona', season: '2018–19',
+        pos: 'GK', altPos: [], age: 26, league: 'La Liga', marketValue: '€90.0M', lastIncrease: 'Jun 2019',
+        goals: 0, assists: 0, cleanSheets: 23, ovr: 90,
+        clues: [
+          'Elite ball-playing German goalkeeper with 85%+ pass completion.',
+          'Saved his team repeatedly in tight 1–0 and 2–1 league wins.',
+          'Rivaled Manuel Neuer for the German national team #1 shirt.',
+          'Kept 23 clean sheets across all competitions.',
+          'Won La Liga comfortably with his distribution starting every attack.',
+          'Wore #1 at Camp Nou.'
+        ]
+      },
+      {
+        id: 'p_cancelo22', baseName: 'João Cancelo', name: 'João Cancelo (2021–22)', club: 'Manchester City', season: '2021–22',
+        pos: 'LB', altPos: ['RB', 'CM'], age: 27, league: 'Premier League', marketValue: '€65.0M', lastIncrease: 'Mar 2022',
+        goals: 3, assists: 10, cleanSheets: 19, ovr: 89,
+        clues: [
+          'Pioneered the inverted full-back role, playing like a #10 from left-back.',
+          'Famous outside-of-the-boot trivela assist vs Everton.',
+          'Named in the PFA Premier League Team of the Year.',
+          'Portuguese full-back wearing #27.',
+          'Provided 10 assists across all competitions from defense.',
+          'Equally comfortable on either flank.'
+        ]
+      },
 
-      // BLUFFS / ONE-SEASON WONDERS: LOOKS GREAT, ACTUALLY TRAPS (77 - 84 OVR)
-      { id: 'p_michu13', name: 'Michu', club: 'Swansea City', season: '2012–13', pos: 'ST', altPos: ['CAM', 'CF'], age: 26, league: 'Premier League', marketValue: '€15.0M', lastIncrease: 'Jan 2013', goals: 22, assists: 3, cleanSheets: null, ovr: 80, archetype: 'Bluff', clues: ['Signed for just £2M from Rayo Vallecano and became an instant cult hero.', 'Signature hand-by-ear goal celebration.', 'Ankle injuries derailed his career soon after this explosion.'] },
-      { id: 'p_piatek19', name: 'Krzysztof Piątek', club: 'Genoa / AC Milan', season: '2018–19', pos: 'ST', altPos: [], age: 23, league: 'Serie A', marketValue: '€40.0M', lastIncrease: 'Mar 2019', goals: 30, assists: 1, cleanSheets: null, ovr: 81, archetype: 'Bluff', clues: ['Scored 19 goals in half a season before a €35M January switch.', 'Famous "pistolero" dual-guns celebration.', 'Struggled to replicate this tally in subsequent seasons.'] },
-      { id: 'p_grafite09', name: 'Grafite', club: 'VfL Wolfsburg', season: '2008–09', pos: 'ST', altPos: ['CF'], age: 30, league: 'Bundesliga', marketValue: '€14.0M', lastIncrease: 'May 2009', goals: 35, assists: 11, cleanSheets: null, ovr: 82, archetype: 'Bluff', clues: ['Scored 28 goals in just 25 league appearances to win a shock title.', 'Famous backheel goal after dribbling past Bayern Munich’s entire defense.', 'Formed a 54-league-goal strike partnership with Edin Džeko.'] },
-      { id: 'p_jovic19', name: 'Luka Jović', club: 'Eintracht Frankfurt', season: '2018–19', pos: 'ST', altPos: ['CF'], age: 21, league: 'Bundesliga', marketValue: '€60.0M', lastIncrease: 'Jun 2019', goals: 27, assists: 7, cleanSheets: null, ovr: 81, archetype: 'Bluff', clues: ['Scored 5 goals in a single Bundesliga match at age 20.', 'Earned a €63M transfer to Real Madrid off this single campaign.', 'Scored just 3 goals over the next three years in Spain.'] },
-      { id: 'p_pepe19', name: 'Nicolas Pépé', club: 'Lille OSC', season: '2018–19', pos: 'RW', altPos: ['RM', 'ST'], age: 23, league: 'Ligue 1', marketValue: '€65.0M', lastIncrease: 'Jun 2019', goals: 23, assists: 12, cleanSheets: null, ovr: 82, archetype: 'Bluff', clues: ['Second-highest scorer in Ligue 1 behind only Kylian Mbappé.', 'Became Arsenal’s club-record £72M signing that summer.', 'Left-footed winger who struggled with consistency in England.'] },
-      { id: 'p_zaki09', name: 'Amr Zaki', club: 'Wigan Athletic', season: '2008–09', pos: 'ST', altPos: [], age: 25, league: 'Premier League', marketValue: '€9.0M', lastIncrease: 'Nov 2008', goals: 11, assists: 2, cleanSheets: null, ovr: 77, archetype: 'Bluff', clues: ['Scored 10 Premier League goals before February, including an overhead kick at Anfield.', 'On loan from Zamalek; stopped scoring completely after winter.', 'Fined repeatedly for returning late from international duty.'] },
-      { id: 'p_belotti17', name: 'Andrea Belotti', club: 'Torino', season: '2016–17', pos: 'ST', altPos: [], age: 23, league: 'Serie A', marketValue: '€30.0M', lastIncrease: 'May 2017', goals: 28, assists: 8, cleanSheets: null, ovr: 82, archetype: 'Bluff', clues: ['Had a €100M foreign release clause slapped on him after this campaign.', 'Known as "Il Gallo" (The Rooster) for his crest celebration.', 'Never came close to 26 league goals again.'] },
-      { id: 'p_pukki20', name: 'Teemu Pukki', club: 'Norwich City', season: '2019–20', pos: 'ST', altPos: [], age: 29, league: 'Premier League', marketValue: '€9.0M', lastIncrease: 'Sep 2019', goals: 11, assists: 3, cleanSheets: null, ovr: 78, archetype: 'Bluff', clues: ['Scored 6 goals in his first 5 Premier League games including a hat-trick vs Newcastle.', 'Won PL Player of the Month in August 2019.', 'His club still finished bottom of the table.'] },
-      { id: 'p_haller22', name: 'Sébastien Haller', club: 'Ajax', season: '2021–22', pos: 'ST', altPos: [], age: 27, league: 'Eredivisie', marketValue: '€35.0M', lastIncrease: 'Mar 2022', goals: 34, assists: 9, cleanSheets: null, ovr: 82, archetype: 'Bluff', clues: ['Scored 11 goals in 8 Champions League games, scoring in every group match.', 'Record signing who thrived under Erik ten Hag in Amsterdam.', 'Struggled for goals during an earlier spell at West Ham.'] },
-      { id: 'p_bamford21', name: 'Patrick Bamford', club: 'Leeds United', season: '2020–21', pos: 'ST', altPos: [], age: 27, league: 'Premier League', marketValue: '€20.0M', lastIncrease: 'May 2021', goals: 17, assists: 8, cleanSheets: null, ovr: 78, archetype: 'Bluff', clues: ['Spearheaded Marcelo Bielsa’s newly promoted side to 9th place.', 'Scored a hat-trick at Villa Park.', 'Earned his sole England cap shortly after.'] },
-      { id: 'p_dybala18', name: 'Paulo Dybala', club: 'Juventus', season: '2017–18', pos: 'CAM', altPos: ['CF', 'RW', 'ST'], age: 24, league: 'Serie A', marketValue: '€110.0M', lastIncrease: 'May 2018', goals: 26, assists: 7, cleanSheets: null, ovr: 88, archetype: 'Solid Star', clues: ['Wore the iconic #10 shirt and celebrated with "La Joya" mask gesture.', 'Scored two hat-tricks in the opening four league rounds.', 'Silky left-footed Argentine playmaker.'] },
-      { id: 'p_vardy16', name: 'Jamie Vardy', club: 'Leicester City', season: '2015–16', pos: 'ST', altPos: ['LW'], age: 29, league: 'Premier League', marketValue: '€20.0M', lastIncrease: 'May 2016', goals: 24, assists: 8, cleanSheets: null, ovr: 87, archetype: 'Cult Hero', clues: ['Scored in 11 consecutive Premier League games to break Van Nistelrooy’s record.', 'Powered a 5000-1 miracle title triumph.', 'From non-league Stocksbridge to Premier League champion.'] },
-      { id: 'p_payet16', name: 'Dimitri Payet', club: 'West Ham United', season: '2015–16', pos: 'CAM', altPos: ['LW', 'LM'], age: 29, league: 'Premier League', marketValue: '€30.0M', lastIncrease: 'Jun 2016', goals: 12, assists: 15, cleanSheets: null, ovr: 86, archetype: 'Cult Hero', clues: ['We’ve got a midfielder better than Zidane—according to the Upton Park chant.', 'Scored outrageous curling free-kicks vs Crystal Palace and Man Utd.', 'Made the PFA Team of the Year in his sole full season in London.'] },
-      { id: 'p_sancho20', name: 'Jadon Sancho', club: 'Borussia Dortmund', season: '2019–20', pos: 'RW', altPos: ['LW', 'CAM'], age: 20, league: 'Bundesliga', marketValue: '€117.0M', lastIncrease: 'Mar 2020', goals: 20, assists: 20, cleanSheets: null, ovr: 84, archetype: 'Bluff', clues: ['Became the youngest player in Bundesliga history to hit 20 goals and 20 assists.', 'Dazzling nutmegs and back-post tap-ins in yellow and black.', 'Form dipped sharply after an €85M move back to Manchester.'] },
-      { id: 'p_dele17', name: 'Dele Alli', club: 'Tottenham Hotspur', season: '2016–17', pos: 'CAM', altPos: ['CM', 'CF'], age: 20, league: 'Premier League', marketValue: '€45.0M', lastIncrease: 'May 2017', goals: 22, assists: 13, cleanSheets: null, ovr: 84, archetype: 'Bluff', clues: ['Scored 18 Premier League goals from attacking midfield before turning 21.', 'Won back-to-back PFA Young Player of the Year awards.', 'Late box-crashing runs onto Christian Eriksen crosses.'] },
-      { id: 'p_dembele17', name: 'Mousa Dembélé', club: 'Tottenham Hotspur', season: '2016–17', pos: 'CM', altPos: ['CDM', 'CAM'], age: 29, league: 'Premier League', marketValue: '€18.0M', lastIncrease: 'Apr 2017', goals: 1, assists: 2, cleanSheets: null, ovr: 88, archetype: 'Hidden Gem', clues: ['Every teammate called him the most press-resistant player they ever trained with.', 'Glided past three tacklers using pure upper-body balance.', 'Barely any goals or assists, pure midfield dominance.'] },
-      { id: 'p_fernandinho18', name: 'Fernandinho', club: 'Manchester City', season: '2017–18', pos: 'CDM', altPos: ['CM', 'CB'], age: 32, league: 'Premier League', marketValue: '€15.0M', lastIncrease: 'May 2018', goals: 5, assists: 4, cleanSheets: null, ovr: 88, archetype: 'Hidden Gem', clues: ['Engine of the 100-point "Centurions" campaign.', 'Master of tactical fouls to stop counter-attacks before they started.', 'Brazilian defensive midfielder trusted blindly by Pep Guardiola.'] },
-      { id: 'p_terstegen19', name: 'Marc-André ter Stegen', club: 'FC Barcelona', season: '2018–19', pos: 'GK', altPos: [], age: 26, league: 'La Liga', marketValue: '€90.0M', lastIncrease: 'Jun 2019', goals: 0, assists: 0, cleanSheets: 23, ovr: 90, archetype: 'Hidden Gem', clues: ['Elite ball-playing German goalkeeper with 85%+ pass completion.', 'Saved Barcelona repeatedly in tight 1–0 and 2–1 league wins.', 'Rivaled Manuel Neuer for the German national team #1 shirt.'] },
-      { id: 'p_alisson20', name: 'Alisson Becker', club: 'Liverpool', season: '2019–20', pos: 'GK', altPos: [], age: 27, league: 'Premier League', marketValue: '€80.0M', lastIncrease: 'Dec 2019', goals: 0, assists: 1, cleanSheets: 17, ovr: 91, archetype: 'Hidden Gem', clues: ['Ended his club’s 30-year wait for a top-flight league title.', 'Even registered a famous stoppage-time long-ball assist vs Man Utd.', 'Won the inaugural Yashin Trophy just months earlier.'] },
-      { id: 'p_cancelo22', name: 'João Cancelo', club: 'Manchester City', season: '2021–22', pos: 'LB', altPos: ['RB', 'LWB', 'CM'], age: 27, league: 'Premier League', marketValue: '€65.0M', lastIncrease: 'Mar 2022', goals: 3, assists: 10, cleanSheets: 19, ovr: 89, archetype: 'Hidden Gem', clues: ['Pioneered the inverted full-back role, playing like a #10 from left-back.', 'Famous outside-of-the-boot trivela assist vs Everton.', 'Named in the PFA Premier League Team of the Year.'] }
+      // === BLUFFS / ONE-SEASON WONDERS & CULT HEROES (77–88 OVR) ===
+      {
+        id: 'p_michu13', baseName: 'Michu', name: 'Michu (2012–13)', club: 'Swansea City', season: '2012–13',
+        pos: 'ST', altPos: ['CAM'], age: 26, league: 'Premier League', marketValue: '€15.0M', lastIncrease: 'Jan 2013',
+        goals: 22, assists: 3, cleanSheets: null, ovr: 80,
+        clues: [
+          'Signed for just £2M from Rayo Vallecano and became an instant cult hero.',
+          'Signature hand-by-ear swirling goal celebration.',
+          'Scored twice at the Emirates in a 2–0 away win over Arsenal.',
+          'Helped win the 2013 League Cup—the club’s first major trophy.',
+          'Chronic ankle injuries derailed his career soon after this explosion.',
+          'Spanish forward wearing #9 in Wales.'
+        ]
+      },
+      {
+        id: 'p_piatek19', baseName: 'Krzysztof Piątek', name: 'Krzysztof Piątek (2018–19)', club: 'Genoa / AC Milan', season: '2018–19',
+        pos: 'ST', altPos: [], age: 23, league: 'Serie A', marketValue: '€40.0M', lastIncrease: 'Mar 2019',
+        goals: 30, assists: 1, cleanSheets: null, ovr: 81,
+        clues: [
+          'Scored 19 goals in half a season before a €35M January switch.',
+          'Famous "pistolero" dual-guns celebration.',
+          'Scored in his first 7 consecutive Serie A appearances.',
+          'Polish striker who cooled off dramatically in subsequent seasons.',
+          'Finished 3rd in the Capocannoniere race with 22 league goals.',
+          'Started the season at Genoa before moving to San Siro in January.'
+        ]
+      },
+      {
+        id: 'p_grafite09', baseName: 'Grafite', name: 'Grafite (2008–09)', club: 'VfL Wolfsburg', season: '2008–09',
+        pos: 'ST', altPos: [], age: 30, league: 'Bundesliga', marketValue: '€14.0M', lastIncrease: 'May 2009',
+        goals: 35, assists: 11, cleanSheets: null, ovr: 82,
+        clues: [
+          'Scored 28 goals in just 25 league appearances to win a shock title.',
+          'Famous backheel goal after dribbling past Bayern Munich’s entire defense.',
+          'Formed a record-breaking 54-league-goal strike partnership with Edin Džeko.',
+          'Won German Footballer of the Year at age 30.',
+          'Brazilian striker wearing #23.',
+          'Averaged over a goal per game in the Bundesliga.'
+        ]
+      },
+      {
+        id: 'p_jovic19', baseName: 'Luka Jović', name: 'Luka Jović (2018–19)', club: 'Eintracht Frankfurt', season: '2018–19',
+        pos: 'ST', altPos: [], age: 21, league: 'Bundesliga', marketValue: '€60.0M', lastIncrease: 'Jun 2019',
+        goals: 27, assists: 7, cleanSheets: null, ovr: 81,
+        clues: [
+          'Scored 5 goals in a single Bundesliga match against Fortuna Düsseldorf at age 20.',
+          'Earned a €63M transfer to Real Madrid off this single campaign.',
+          'Scored 10 goals in the Europa League run to the semi-finals.',
+          'Scored just 3 goals over the next three years in Spain.',
+          'Serbian #8 in a famous "Büffelherde" front three.',
+          'Clinical inside-the-box finisher during one breakout year.'
+        ]
+      },
+      {
+        id: 'p_pepe19', baseName: 'Nicolas Pépé', name: 'Nicolas Pépé (2018–19)', club: 'Lille OSC', season: '2018–19',
+        pos: 'RW', altPos: ['RM', 'ST'], age: 23, league: 'Ligue 1', marketValue: '€65.0M', lastIncrease: 'Jun 2019',
+        goals: 23, assists: 12, cleanSheets: null, ovr: 82,
+        clues: [
+          'Second-highest scorer in Ligue 1 behind only Kylian Mbappé.',
+          'Became Arsenal’s club-record £72M signing that summer.',
+          'Scored a hat-trick against Amiens and dismantled PSG 5–1.',
+          'Left-footed Ivorian winger who struggled with consistency in England.',
+          'Converted 9 penalties during his breakout French campaign.',
+          'Wore #19 in northern France.'
+        ]
+      },
+      {
+        id: 'p_zaki09', baseName: 'Amr Zaki', name: 'Amr Zaki (2008–09)', club: 'Wigan Athletic', season: '2008–09',
+        pos: 'ST', altPos: [], age: 25, league: 'Premier League', marketValue: '€9.0M', lastIncrease: 'Nov 2008',
+        goals: 11, assists: 2, cleanSheets: null, ovr: 77,
+        clues: [
+          'Scored 10 Premier League goals before February, including an overhead kick at Anfield.',
+          'On loan from Zamalek; stopped scoring completely after winter.',
+          'Fined repeatedly by Steve Bruce for returning late from international duty.',
+          'Egyptian striker dubbed "the most unprofessional player I have worked with" by his manager.',
+          'Briefly led the Premier League Golden Boot race in autumn 2008.',
+          'Powerful aerial target man for one half-season.'
+        ]
+      },
+      {
+        id: 'p_belotti17', baseName: 'Andrea Belotti', name: 'Andrea Belotti (2016–17)', club: 'Torino', season: '2016–17',
+        pos: 'ST', altPos: [], age: 23, league: 'Serie A', marketValue: '€30.0M', lastIncrease: 'May 2017',
+        goals: 28, assists: 8, cleanSheets: null, ovr: 82,
+        clues: [
+          'Had a €100M foreign release clause slapped on him after this campaign.',
+          'Known as "Il Gallo" (The Rooster) for his hand-on-forehead crest celebration.',
+          'Scored 26 Serie A goals at age 23.',
+          'Never came close to 26 league goals again in his career.',
+          'Italian #9 wearing maroon.',
+          'Scored a 7-minute hat-trick against Palermo.'
+        ]
+      },
+      {
+        id: 'p_pukki20', baseName: 'Teemu Pukki', name: 'Teemu Pukki (2019–20)', club: 'Norwich City', season: '2019–20',
+        pos: 'ST', altPos: [], age: 29, league: 'Premier League', marketValue: '€9.0M', lastIncrease: 'Sep 2019',
+        goals: 11, assists: 3, cleanSheets: null, ovr: 78,
+        clues: [
+          'Scored 6 goals in his first 5 Premier League games including a hat-trick vs Newcastle.',
+          'Won Premier League Player of the Month in August 2019.',
+          'Scored in a famous 3–2 upset victory over Manchester City.',
+          'His club still finished bottom of the table.',
+          'Finnish #22 with sharp off-the-shoulder runs.',
+          'Experienced a rapid autumn hot streak followed by a long drought.'
+        ]
+      },
+      {
+        id: 'p_haller22', baseName: 'Sébastien Haller', name: 'Sébastien Haller (2021–22)', club: 'Ajax', season: '2021–22',
+        pos: 'ST', altPos: [], age: 27, league: 'Eredivisie', marketValue: '€35.0M', lastIncrease: 'Mar 2022',
+        goals: 34, assists: 9, cleanSheets: null, ovr: 82,
+        clues: [
+          'Scored 11 goals in 8 Champions League games, scoring in every group match.',
+          'Netted 4 goals on his Champions League debut away at Sporting CP.',
+          'Thrived under Erik ten Hag in Amsterdam after struggling at West Ham.',
+          'Ivorian target man wearing #22.',
+          'Won the Eredivisie Golden Boot with 21 league goals.',
+          'Became the fastest player in history to reach 10 Champions League goals.'
+        ]
+      },
+      {
+        id: 'p_bamford21', baseName: 'Patrick Bamford', name: 'Patrick Bamford (2020–21)', club: 'Leeds United', season: '2020–21',
+        pos: 'ST', altPos: [], age: 27, league: 'Premier League', marketValue: '€20.0M', lastIncrease: 'May 2021',
+        goals: 17, assists: 8, cleanSheets: null, ovr: 78,
+        clues: [
+          'Spearheaded Marcelo Bielsa’s newly promoted side to 9th place.',
+          'Scored a second-half hat-trick at Villa Park.',
+          'Earned his sole England senior cap shortly after.',
+          'High-volume shooter wearing #9 in white.',
+          'Injuries severely limited his output in the following seasons.',
+          'Finished 4th in the Premier League Golden Boot race.'
+        ]
+      },
+      {
+        id: 'p_sancho20', baseName: 'Jadon Sancho', name: 'Jadon Sancho (2019–20)', club: 'Borussia Dortmund', season: '2019–20',
+        pos: 'RW', altPos: ['LW', 'CAM'], age: 20, league: 'Bundesliga', marketValue: '€117.0M', lastIncrease: 'Mar 2020',
+        goals: 20, assists: 20, cleanSheets: null, ovr: 84,
+        clues: [
+          'Became the youngest player in Bundesliga history to hit 20 goals and 20 assists.',
+          'Dazzling nutmegs and back-post tap-ins in yellow and black.',
+          'Form dipped sharply after an €85M move back to Manchester.',
+          'English winger wearing #7 in Germany.',
+          'Scored a hat-trick against Paderborn in May 2020.',
+          'Formed a thrilling young attack alongside Erling Haaland.'
+        ]
+      },
+      {
+        id: 'p_dele17', baseName: 'Dele Alli', name: 'Dele Alli (2016–17)', club: 'Tottenham Hotspur', season: '2016–17',
+        pos: 'CAM', altPos: ['CM'], age: 20, league: 'Premier League', marketValue: '€45.0M', lastIncrease: 'May 2017',
+        goals: 22, assists: 13, cleanSheets: null, ovr: 84,
+        clues: [
+          'Scored 18 Premier League goals from attacking midfield before turning 21.',
+          'Won back-to-back PFA Young Player of the Year awards.',
+          'Scored a brace of headers to end Chelsea’s 13-game winning streak.',
+          'Late box-crashing runs onto Christian Eriksen crosses.',
+          'English #20 who peaked early in north London.',
+          'Famous wave celebration.'
+        ]
+      },
+      {
+        id: 'p_vardy16', baseName: 'Jamie Vardy', name: 'Jamie Vardy (2015–16)', club: 'Leicester City', season: '2015–16',
+        pos: 'ST', altPos: ['LW'], age: 29, league: 'Premier League', marketValue: '€20.0M', lastIncrease: 'May 2016',
+        goals: 24, assists: 8, cleanSheets: null, ovr: 87,
+        clues: [
+          'Scored in 11 consecutive Premier League games to break Van Nistelrooy’s record.',
+          'Powered a 5000-1 miracle Premier League title triumph.',
+          'Scored a 30-yard dipping half-volley against Liverpool.',
+          'From non-league Stocksbridge to FWA Footballer of the Year.',
+          'Fueled by Red Bull and relentless channel sprints.',
+          'Wore #9 in blue.'
+        ]
+      },
+      {
+        id: 'p_payet16', baseName: 'Dimitri Payet', name: 'Dimitri Payet (2015–16)', club: 'West Ham United', season: '2015–16',
+        pos: 'CAM', altPos: ['LW', 'LM'], age: 29, league: 'Premier League', marketValue: '€30.0M', lastIncrease: 'Jun 2016',
+        goals: 12, assists: 15, cleanSheets: null, ovr: 86,
+        clues: [
+          'We’ve got a midfielder better than Zidane—according to the Upton Park chant.',
+          'Scored outrageous curling free-kicks vs Crystal Palace and Man Utd.',
+          'Made the PFA Team of the Year in his sole full season in London.',
+          'Starred for France at Euro 2016 right after this campaign.',
+          'French dead-ball wizard wearing #27.',
+          'Created 119 chances in the Premier League.'
+        ]
+      },
+      {
+        id: 'p_dybala18', baseName: 'Paulo Dybala', name: 'Paulo Dybala (2017–18)', club: 'Juventus', season: '2017–18',
+        pos: 'CAM', altPos: ['RW', 'ST'], age: 24, league: 'Serie A', marketValue: '€110.0M', lastIncrease: 'May 2018',
+        goals: 26, assists: 7, cleanSheets: null, ovr: 88,
+        clues: [
+          'Wore the iconic #10 shirt and celebrated with the "La Joya" gladiator mask.',
+          'Scored two hat-tricks in the opening four Serie A rounds.',
+          'Scored a dramatic stoppage-time winner away at Lazio.',
+          'Silky left-footed Argentine playmaker.',
+          'Won a domestic Serie A & Coppa Italia Double.',
+          'Netted 22 Serie A goals.'
+        ]
+      },
+      {
+        id: 'p_mahrez16', baseName: 'Riyad Mahrez', name: 'Riyad Mahrez (2015–16)', club: 'Leicester City', season: '2015–16',
+        pos: 'RW', altPos: ['RM', 'CAM'], age: 25, league: 'Premier League', marketValue: '€30.0M', lastIncrease: 'May 2016',
+        goals: 18, assists: 10, cleanSheets: null, ovr: 87,
+        clues: [
+          'Won PFA Players’ Player of the Year during a 5000-1 title miracle.',
+          'Signed from Le Havre for just £400,000 two years earlier.',
+          'Silky left-footed Algerian winger famous for fake shots and step-overs.',
+          'Scored a hat-trick at Swansea and a solo stunner at the Etihad.',
+          'Registered 17 goals and 11 assists in the Premier League.',
+          'Wore #26 in blue.'
+        ]
+      },
+      {
+        id: 'p_ozil16', baseName: 'Mesut Özil', name: 'Mesut Özil (2015–16)', club: 'Arsenal', season: '2015–16',
+        pos: 'CAM', altPos: ['LW', 'RW'], age: 27, league: 'Premier League', marketValue: '€50.0M', lastIncrease: 'Feb 2016',
+        goals: 8, assists: 20, cleanSheets: null, ovr: 89,
+        clues: [
+          'Registered 19 Premier League assists—falling just one short of the all-time record.',
+          'Created 146 chances in a single Premier League campaign (all-time Opta record).',
+          'German #10 famous for his bounce-finish technique and disguised through-balls.',
+          'Had 16 assists by New Year’s Day alone.',
+          'World Cup winner who orchestrated play at the Emirates.',
+          'Left-footed vision maestro.'
+        ]
+      },
+      {
+        id: 'p_son22', baseName: 'Son Heung-min', name: 'Son Heung-min (2021–22)', club: 'Tottenham Hotspur', season: '2021–22',
+        pos: 'LW', altPos: ['ST', 'LM'], age: 29, league: 'Premier League', marketValue: '€75.0M', lastIncrease: 'May 2022',
+        goals: 24, assists: 10, cleanSheets: null, ovr: 90,
+        clues: [
+          'Won the Premier League Golden Boot with 23 league goals—and zero penalties.',
+          'First Asian player in history to win a Premier League Golden Boot.',
+          'Two-footed finisher equally lethal cutting inside onto either foot.',
+          'Formed the highest-scoring duo in PL history alongside Harry Kane.',
+          'South Korean captain wearing #7.',
+          'Scored twice on the final day at Norwich to clinch the Golden Boot.'
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 5. ICONIC BONDS, PERSONAL RIVALS & CLUB RIVALRIES MATRIX
+    // =========================================================================
+    // Iconic real-life teammate bonds (+2.25 Chemistry each!)
+    const ICONIC_BONDS = [
+      ['Lionel Messi', 'Sergio Busquets', 'Telepathic La Masia Connection'],
+      ['Lionel Messi', 'Andrés Iniesta', 'Tiki-Taka Wizards'],
+      ['Lionel Messi', 'Xavi Hernández', 'Camp Nou Architects'],
+      ['Lionel Messi', 'Neymar Jr', 'MSN South American Magic'],
+      ['Lionel Messi', 'Luis Suárez', 'MSN Deadly Duo'],
+      ['Xavi Hernández', 'Andrés Iniesta', 'Midfield Symbiosis'],
+      ['Cristiano Ronaldo', 'Toni Kroos', 'Madrid Three-Peat Duo'],
+      ['Cristiano Ronaldo', 'Luka Modrić', 'Bernabéu Champions'],
+      ['Cristiano Ronaldo', 'Karim Benzema', 'BBC Strike Force'],
+      ['Cristiano Ronaldo', 'Gareth Bale', 'BBC Counter-Attack'],
+      ['Cristiano Ronaldo', 'Wayne Rooney', '2008 United Twin Threat'],
+      ['Luka Modrić', 'Toni Kroos', 'KCM Metronomes'],
+      ['Luka Modrić', 'Casemiro', 'KCM Midfield Shield'],
+      ['Toni Kroos', 'Casemiro', 'KCM Midfield Shield'],
+      ['Sergio Ramos', 'Iker Casillas', 'Madrid & Spain Backbone'],
+      ['Robert Lewandowski', 'Marco Reus', 'Dortmund Blitzkrieg Duo'],
+      ['Robert Lewandowski', 'Arjen Robben', 'Bavarian Goal Machine'],
+      ['Harry Kane', 'Son Heung-min', 'All-Time PL Goal Duo'],
+      ['Jamie Vardy', 'Riyad Mahrez', '5000-1 Miracle Duo'],
+      ['Didier Drogba', 'Frank Lampard', 'All-Time PL Combination'],
+      ['Kevin De Bruyne', 'Erling Haaland', 'Treble Assist-to-Goal Engine'],
+      ['Virgil van Dijk', 'Alisson Becker', 'Anfield Iron Curtain'],
+      ['Gerard Piqué', 'Sergio Busquets', 'Barça Spine']
+    ];
+
+    // Personal head-to-head rivals who clashed fiercely (-2.50 Chemistry each!)
+    const PERSONAL_RIVALS = [
+      ['Sergio Ramos', 'Lionel Messi', 'El Clásico Bitter Foes'],
+      ['Gerard Piqué', 'Cristiano Ronaldo', 'El Clásico Bitter Foes'],
+      ['Sergio Ramos', 'Mohamed Salah', '2018 Kyiv Final Clash'],
+      ['Virgil van Dijk', 'Sergio Ramos', 'UCL Final Rivalry'],
+      ['Ashley Cole', 'Cristiano Ronaldo', 'Iconic Touchline Nemeses'],
+      ['N’Golo Kanté', 'Kevin De Bruyne', 'Midfield Title Rivals'],
+      ['Wayne Rooney', 'Steven Gerrard', 'North-West Derby Rivals'],
+      ['Thierry Henry', 'Wayne Rooney', 'Invincibles vs Red Devils'],
+      ['Iker Casillas', 'Xavi Hernández', 'El Clásico Captain Clash'],
+      ['Diego Costa', 'Sergio Ramos', 'Madrid Derby Warfare'],
+      ['Zinedine Zidane', 'Paolo Maldini', 'Serie A / UCL Titans'],
+      ['Erling Haaland', 'William Saliba', 'Title-Race Heavyweight Duel']
     ];
 
     const CLUB_RIVALRIES = [
@@ -575,7 +1594,8 @@
       ['Real Madrid', 'Atlético Madrid'],
       ['Bayern Munich', 'Borussia Dortmund'],
       ['Arsenal', 'Chelsea'],
-      ['Chelsea', 'Tottenham Hotspur']
+      ['Chelsea', 'Tottenham Hotspur'],
+      ['Arsenal', 'Manchester United']
     ];
 
     function normalizeClubName(club) {
@@ -591,14 +1611,36 @@
       return CLUB_RIVALRIES.some(([r1, r2]) => (r1 === a && r2 === b) || (r1 === b && r2 === a));
     }
 
+    function findIconicBond(baseA, baseB) {
+      if (!baseA || !baseB || baseA === baseB) return null;
+      return ICONIC_BONDS.find(([p1, p2]) => (p1 === baseA && p2 === baseB) || (p1 === baseB && p2 === baseA)) || null;
+    }
+
+    function findPersonalRival(baseA, baseB) {
+      if (!baseA || !baseB || baseA === baseB) return null;
+      return PERSONAL_RIVALS.find(([p1, p2]) => (p1 === baseA && p2 === baseB) || (p1 === baseB && p2 === baseA)) || null;
+    }
+
     // =========================================================================
-    // 5. APPLICATION STATE & HELPERS
+    // 6. BALANCED DECK BUILDER, CLUE PICKER & STATE
     // =========================================================================
-    function createShuffledDeck() {
-      const gks = MYSTERY_PLAYERS.filter(p => p.pos === 'GK');
-      const defs = MYSTERY_PLAYERS.filter(p => ['CB', 'LB', 'RB'].includes(p.pos));
-      const mids = MYSTERY_PLAYERS.filter(p => ['CDM', 'CM', 'CAM'].includes(p.pos));
-      const fwds = MYSTERY_PLAYERS.filter(p => ['ST', 'CF', 'LW', 'RW'].includes(p.pos));
+    function pickRandomTwoClues(cluesArr) {
+      if (!Array.isArray(cluesArr) || cluesArr.length <= 2) return cluesArr || [];
+      const copy = [...cluesArr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, 2);
+    }
+
+    function buildAuctionDeck(formatKey, numManagers) {
+      const cfg = FORMAT_CONFIGS[formatKey] || FORMAT_CONFIGS['5v5'];
+      const mgrCount = Math.max(2, numManagers || 4);
+      const maxAuctionCards = Math.min(
+        MYSTERY_PLAYERS.length,
+        (cfg.totalSquad * mgrCount) + 16
+      );
 
       const shuffle = (arr) => {
         const copy = [...arr];
@@ -609,22 +1651,46 @@
         return copy;
       };
 
-      const sGk = shuffle(gks);
-      const sDef = shuffle(defs);
-      const sMid = shuffle(mids);
-      const sFwd = shuffle(fwds);
+      // Strictly separate into 4 balanced buckets so 12 strikers can NEVER appear in a row
+      const gks = shuffle(MYSTERY_PLAYERS.filter(p => p.pos === 'GK'));
+      const defs = shuffle(MYSTERY_PLAYERS.filter(p => ['CB', 'LB', 'RB'].includes(p.pos)));
+      const mids = shuffle(MYSTERY_PLAYERS.filter(p => ['CDM', 'CM', 'CAM', 'LM', 'RM'].includes(p.pos)));
+      const fwds = shuffle(MYSTERY_PLAYERS.filter(p => ['ST', 'LW', 'RW'].includes(p.pos)));
 
-      const waves = [];
-      const maxLen = Math.max(sGk.length, sDef.length, sMid.length, sFwd.length);
-      for (let i = 0; i < maxLen; i++) {
-        const wave = [];
-        if (sGk[i]) wave.push(sGk[i].id);
-        if (sDef[i]) wave.push(sDef[i].id);
-        if (sMid[i]) wave.push(sMid[i].id);
-        if (sFwd[i]) wave.push(sFwd[i].id);
-        waves.push(...shuffle(wave));
+      const balanced = [];
+      const usedBaseNamesInWindow = [];
+      let roundIdx = 0;
+
+      while (balanced.length < maxAuctionCards && (gks.length || defs.length || mids.length || fwds.length)) {
+        // Every wave contains 1 GK, 2 DEF, 2 MID, 2 FWD (7 balanced players per cycle)
+        const pattern = ['DEF', 'FWD', 'MID', 'GK', 'DEF', 'MID', 'FWD'];
+        const bucketType = pattern[roundIdx % pattern.length];
+        roundIdx++;
+
+        let bucket = bucketType === 'GK' ? gks : bucketType === 'DEF' ? defs : bucketType === 'MID' ? mids : fwds;
+        if (bucket.length === 0) {
+          bucket = [defs, mids, fwds, gks].find(b => b.length > 0) || [];
+        }
+        if (bucket.length === 0) break;
+
+        // Avoid putting two variants of the exact same footballer back-to-back
+        let pickIdx = bucket.findIndex(p => !usedBaseNamesInWindow.slice(-4).includes(p.baseName));
+        if (pickIdx === -1) pickIdx = 0;
+        const chosen = bucket.splice(pickIdx, 1)[0];
+        balanced.push(chosen.id);
+        usedBaseNamesInWindow.push(chosen.baseName);
       }
-      return waves;
+
+      return balanced;
+    }
+
+    function createRoundClueMap(deckIds) {
+      const map = {};
+      (deckIds || []).forEach(pid => {
+        const meta = MYSTERY_PLAYERS.find(m => m.id === pid);
+        if (meta) map[pid] = pickRandomTwoClues(meta.clues);
+      });
+      return map;
     }
 
     function makeDefaultPlayer(id, name, avatarId, isBot = false) {
@@ -651,9 +1717,9 @@
         try { return localStorage.getItem('bcbc_selected_avatar') || 'bendtner'; } catch (e) { return 'bendtner'; }
       })(),
       unlockedAvatars: getStoredUnlocks(),
-      mode: 'solo', // 'solo' | 'online'
-      screen: 'home', // 'home' | 'lobby' | 'game' | 'lockin' | 'judging'
-      activeTab: 'auction', // 'auction' | 'squad' | 'managers'
+      mode: 'solo',
+      screen: 'home',
+      activeTab: 'auction',
       joinInput: '',
       selectedSwapSlot: null,
       expandedManagerId: null,
@@ -661,10 +1727,11 @@
       room: {
         code: '',
         hostId: '',
-        status: 'lobby', // 'lobby' | 'bidding' | 'revealing' | 'lockin' | 'judging'
+        status: 'lobby',
         format: '5v5',
         players: {},
         deck: [],
+        roundClues: {},
         currentIndex: 0,
         paused: false,
         pausedRemainingMs: 0,
@@ -735,11 +1802,15 @@
     }
 
     // =========================================================================
-    // 6. SMART LINEUP OPTIMIZER & SQUAD / CHEMISTRY EVALUATION
+    // 7. SMART LINEUP OPTIMIZER & ENHANCED BONDING / RIVALRY EVALUATION
     // =========================================================================
     function autoOptimizeLineup(player, formatKey) {
       const cfg = FORMAT_CONFIGS[formatKey] || FORMAT_CONFIGS['5v5'];
-      const slots = cfg.formations[player.formation] || Object.values(cfg.formations)[0];
+      const formationsMap = cfg.formations;
+      const activeForm = formationsMap[player.formation] ? player.formation : Object.keys(formationsMap)[0];
+      player.formation = activeForm;
+      const slots = formationsMap[activeForm];
+
       const squadObjs = (player.squad || [])
         .map(item => ({
           ...item,
@@ -786,7 +1857,9 @@
 
     function computeSquadEvaluation(player, formatKey) {
       const cfg = FORMAT_CONFIGS[formatKey] || FORMAT_CONFIGS['5v5'];
-      const slots = cfg.formations[player.formation] || Object.values(cfg.formations)[0];
+      const formationsMap = cfg.formations;
+      const activeForm = formationsMap[player.formation] ? player.formation : Object.keys(formationsMap)[0];
+      const slots = formationsMap[activeForm];
       const lineup = player.lineup || {};
       const starterIds = new Set(Object.values(lineup).filter(Boolean));
 
@@ -831,20 +1904,49 @@
           const clubA = normalizeClubName(a.club);
           const clubB = normalizeClubName(b.club);
 
-          if (clubA && clubA === clubB) {
+          const iconicBond = findIconicBond(a.baseName, b.baseName);
+          const personalRival = findPersonalRival(a.baseName, b.baseName);
+
+          if (iconicBond) {
+            chemScore += 2.25;
+            chemLinks.push({
+              type: 'bond',
+              label: `${a.baseName} + ${b.baseName} (${iconicBond[2]})`,
+              delta: +2.25
+            });
+          } else if (personalRival) {
+            chemScore -= 2.50;
+            chemLinks.push({
+              type: 'personal_rival',
+              label: `${a.baseName} vs ${b.baseName} (${personalRival[2]})`,
+              delta: -2.50
+            });
+          } else if (clubA && clubA === clubB) {
             chemScore += 1.25;
-            chemLinks.push({ type: 'club', label: `${a.name} + ${b.name} (${clubA})`, delta: +1.25 });
+            chemLinks.push({
+              type: 'club',
+              label: `${a.baseName} + ${b.baseName} (${clubA})`,
+              delta: +1.25
+            });
           } else if (areClubsRivals(clubA, clubB)) {
-            chemScore -= 1.35;
-            chemLinks.push({ type: 'rival', label: `${a.name} vs ${b.name} (Rivals!)`, delta: -1.35 });
+            chemScore -= 1.20;
+            chemLinks.push({
+              type: 'club_rival',
+              label: `${a.baseName} vs ${b.baseName} (Rival Clubs)`,
+              delta: -1.20
+            });
           } else if (a.league && a.league === b.league) {
-            chemScore += 0.45;
-            chemLinks.push({ type: 'league', label: `${a.name} + ${b.name} (${a.league})`, delta: +0.45 });
+            chemScore += 0.40;
+            chemLinks.push({
+              type: 'league',
+              label: `${a.baseName} + ${b.baseName} (${a.league})`,
+              delta: +0.40
+            });
           }
         }
       }
 
-      chemScore = Math.max(-8.0, Math.min(12.0, Number(chemScore.toFixed(2))));
+      chemScore = Math.max(-10.0, Math.min(15.0, Number(chemScore.toFixed(2))));
       const totalScore = Number((starterAvg + benchBonus + chemScore).toFixed(2));
 
       return {
@@ -859,7 +1961,7 @@
     }
 
     // =========================================================================
-    // 7. OPTIMISTIC QUEUED MULTIPLAYER SYNC (ZERO BID DELAY / ZERO REVERT)
+    // 8. ATOMIC MULTIPLAYER SYNC & HOST NAME UPDATE (PRESERVES ROOM CODE)
     // =========================================================================
     function syncRoomState(mutatorFn) {
       if (state.mode === 'solo') {
@@ -872,13 +1974,11 @@
 
       if (!state.room.code) return Promise.resolve();
 
-      // 1. Apply optimistically right away so UI responds in 0ms with zero lag
       mutatorFn(state.room);
       state.room.rev = (state.room.rev || 0) + 1;
       lastRenderedHash = getRoomFingerprint(state.room);
       render();
 
-      // 2. Serialize background server sync so concurrent bids never overwrite or revert
       pendingMutations++;
       syncQueue = syncQueue.then(async () => {
         try {
@@ -888,7 +1988,6 @@
           let baseRoom = null;
           if (res.ok) {
             const serverRoom = await res.json();
-            // Only adopt server base if it has newer revision than our pre-mutation state
             if ((serverRoom.rev || 0) >= (state.room.rev || 0)) {
               baseRoom = serverRoom;
               mutatorFn(baseRoom);
@@ -906,7 +2005,7 @@
           await fetch(`${API_URL}?code=${encodeURIComponent(state.room.code)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(baseRoom)
+            body: JSON.stringify({ action: "syncState", room: baseRoom })
           });
         } catch (err) {
           console.error("Sync error:", err);
@@ -917,6 +2016,24 @@
 
       return syncQueue;
     }
+
+    window.updateManagerNameInLobby = (newNameRaw) => {
+      const cleanName = (newNameRaw || '').trim();
+      if (!cleanName) {
+        showToast("Name cannot be empty.", "warn");
+        return;
+      }
+      state.playerName = cleanName;
+      try { localStorage.setItem('bcbc_player_name', cleanName); } catch (e) {}
+
+      // Update player name in-place using the exact same playerId & room.code
+      syncRoomState((r) => {
+        if (r.players && r.players[state.myPlayerId]) {
+          r.players[state.myPlayerId].name = cleanName;
+        }
+      });
+      showToast(`Manager name updated to "${cleanName}"!`, 'success');
+    };
 
     window.createOnlineRoom = async () => {
       SoundFX.tap();
@@ -931,13 +2048,15 @@
       for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
 
       const me = makeDefaultPlayer(state.myPlayerId, name, state.selectedAvatarId, false);
+      const initialDeck = buildAuctionDeck('5v5', 4);
       const newRoom = {
         code,
         hostId: state.myPlayerId,
         status: 'lobby',
         format: '5v5',
         players: { [me.id]: me },
-        deck: createShuffledDeck(),
+        deck: initialDeck,
+        roundClues: createRoundClueMap(initialDeck),
         currentIndex: 0,
         paused: false,
         pausedRemainingMs: 0,
@@ -1014,13 +2133,18 @@
           const me = makeDefaultPlayer(state.myPlayerId, name, state.selectedAvatarId, false);
           me.formation = Object.keys(FORMAT_CONFIGS[roomData.format].formations)[0];
           roomData.players[state.myPlayerId] = me;
-          roomData.rev = (roomData.rev || 0) + 1;
-          await fetch(`${API_URL}?code=${encodeURIComponent(cleaned)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(roomData)
-          });
+        } else {
+          // Update existing player's name/avatar cleanly without altering playerId
+          roomData.players[state.myPlayerId].name = name;
+          roomData.players[state.myPlayerId].avatarId = state.selectedAvatarId;
         }
+
+        roomData.rev = (roomData.rev || 0) + 1;
+        await fetch(`${API_URL}?code=${encodeURIComponent(cleaned)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "syncState", room: roomData })
+        });
 
         state.room = roomData;
         subscribeToOnlineRoom(cleaned);
@@ -1050,7 +2174,6 @@
           if (pendingMutations > 0) return;
           if ((fresh.rev || 0) <= (state.room.rev || 0)) return;
 
-          // Sound cue if we were highest bidder and got overtaken, or round sold
           const prevHighest = state.room.auction?.highestBidderId;
           const newHighest = fresh.auction?.highestBidderId;
           if (prevHighest === state.myPlayerId && newHighest && newHighest !== state.myPlayerId) {
@@ -1073,7 +2196,7 @@
         } finally {
           isFetchingPoll = false;
         }
-      }, 750);
+      }, 650);
 
       startGameLoop();
     }
@@ -1105,6 +2228,7 @@
         players[b.id] = makeDefaultPlayer(b.id, b.name, b.avatarId, true);
       });
 
+      const deck = buildAuctionDeck('5v5', 4);
       state.mode = 'solo';
       state.rewardsClaimed = false;
       state.room = {
@@ -1113,7 +2237,8 @@
         status: 'lobby',
         format: '5v5',
         players,
-        deck: createShuffledDeck(),
+        deck,
+        roundClues: createRoundClueMap(deck),
         currentIndex: 0,
         paused: false,
         pausedRemainingMs: 0,
@@ -1177,11 +2302,13 @@
       }
       SoundFX.gavel();
       syncRoomState((room) => {
+        const deck = buildAuctionDeck(room.format, pCount);
         room.status = 'bidding';
         room.currentIndex = 0;
         room.paused = false;
         room.pausedRemainingMs = 0;
-        room.deck = createShuffledDeck();
+        room.deck = deck;
+        room.roundClues = createRoundClueMap(deck);
         room.auction = {
           currentBid: 0,
           highestBidderId: null,
@@ -1198,7 +2325,7 @@
     };
 
     // =========================================================================
-    // 8. HOST PAUSE / RESUME, BIDDING & INSTANT ROUND RESOLUTION
+    // 9. HOST PAUSE / RESUME, DIRECT OPENING BIDS, DUPLICATE GUARD & PASS DEDUCTION
     // =========================================================================
     window.togglePauseAuction = () => {
       if (state.room.hostId !== state.myPlayerId) return;
@@ -1219,10 +2346,23 @@
       });
     };
 
+    function managerAlreadyHasVariant(player, meta) {
+      if (!player || !meta) return false;
+      return (player.squad || []).some(item => {
+        const ownedMeta = MYSTERY_PLAYERS.find(m => m.id === item.playerId);
+        return ownedMeta && ownedMeta.baseName === meta.baseName;
+      });
+    }
+
     function getEligibleManagers(room) {
       const cfg = FORMAT_CONFIGS[room.format] || FORMAT_CONFIGS['5v5'];
+      const currentPid = room.deck?.[room.currentIndex];
+      const currentMeta = MYSTERY_PLAYERS.find(m => m.id === currentPid);
+
       return Object.values(room.players || {}).filter(p =>
-        (p.squad || []).length < cfg.totalSquad && p.budget >= 0.5
+        (p.squad || []).length < cfg.totalSquad &&
+        Number(p.budget || 0) >= 0.5 &&
+        !managerAlreadyHasVariant(p, currentMeta)
       );
     }
 
@@ -1310,7 +2450,7 @@
       };
     }
 
-    window.placeBid = (increment) => {
+    window.placeBid = async (increment) => {
       const room = state.room;
       if (room.status !== 'bidding') return;
       if (room.paused) {
@@ -1323,7 +2463,14 @@
         showToast("Your squad is already full!", "warn");
         return;
       }
-      // Rule: A player can bid once, and cannot bid again until overtaken by another player
+
+      const curPid = room.deck?.[room.currentIndex];
+      const curMeta = MYSTERY_PLAYERS.find(m => m.id === curPid);
+      if (managerAlreadyHasVariant(me, curMeta)) {
+        showToast(`You already own a version of ${curMeta.baseName}!`, "warn");
+        return;
+      }
+
       if (room.auction.highestBidderId === me.id) {
         showToast("You already hold the highest bid! Wait until someone outbids you.", "info");
         return;
@@ -1333,35 +2480,81 @@
         return;
       }
 
-      const current = room.auction.currentBid || 0;
-      const nextBid = current === 0 ? 0.5 : Number((current + increment).toFixed(1));
+      // Direct opening bids: if curBid === 0, clicking €0.5M, €1M, or €5M starts directly at that amount!
+      const current = Number(room.auction.currentBid || 0);
+      const nextBid = current === 0
+        ? Number(increment.toFixed(1))
+        : Number((current + increment).toFixed(1));
+
       if (nextBid > me.budget) {
         showToast(`Insufficient budget (€${me.budget.toFixed(1)}M left).`, "danger");
         return;
       }
 
       SoundFX.bid();
-      syncRoomState((r) => {
-        if (r.status !== 'bidding' || r.paused) return;
-        const p = r.players[state.myPlayerId];
-        if (!p || r.auction.highestBidderId === p.id || (r.auction.passedIds || []).includes(p.id)) return;
-        const cur = r.auction.currentBid || 0;
-        const target = cur === 0 ? 0.5 : Number((cur + increment).toFixed(1));
-        if (target > p.budget) return;
 
-        r.auction.currentBid = target;
-        r.auction.highestBidderId = p.id;
-        r.auction.deadline = Date.now() + BID_DURATION_MS;
-        r.auction.lastEvent = `${p.name} bid €${target.toFixed(1)}M!`;
+      if (state.mode === 'solo') {
+        syncRoomState((r) => {
+          if (r.status !== 'bidding' || r.paused) return;
+          const p = r.players[state.myPlayerId];
+          if (!p || r.auction.highestBidderId === p.id || (r.auction.passedIds || []).includes(p.id)) return;
+          const cur = Number(r.auction.currentBid || 0);
+          const target = cur === 0 ? Number(increment.toFixed(1)) : Number((cur + increment).toFixed(1));
+          if (target > p.budget) return;
 
-        if (shouldEndRoundImmediately(r)) {
-          SoundFX.gavel();
-          resolveCurrentAuctionRound(r);
+          r.auction.currentBid = target;
+          r.auction.highestBidderId = p.id;
+          r.auction.deadline = Date.now() + BID_DURATION_MS;
+          r.auction.lastEvent = `${p.name} bid €${target.toFixed(1)}M!`;
+
+          if (shouldEndRoundImmediately(r)) {
+            SoundFX.gavel();
+            resolveCurrentAuctionRound(r);
+          }
+        });
+        return;
+      }
+
+      // Online atomic server-side bid verification (prevents €7.5M overwriting €8.0M!)
+      pendingMutations++;
+      try {
+        const res = await fetch(`${API_URL}?code=${encodeURIComponent(room.code)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "bid",
+            playerId: me.id,
+            amount: nextBid,
+            bidDurationMs: BID_DURATION_MS
+          })
+        });
+        const data = await res.json();
+        if (data.room) {
+          state.room = data.room;
+          if (!data.ok && data.reason) {
+            SoundFX.outbid();
+            showToast(data.reason, "warn");
+          } else if (shouldEndRoundImmediately(state.room)) {
+            SoundFX.gavel();
+            resolveCurrentAuctionRound(state.room);
+            state.room.rev = (state.room.rev || 0) + 1;
+            await fetch(`${API_URL}?code=${encodeURIComponent(room.code)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "syncState", room: state.room })
+            });
+          }
+          lastRenderedHash = getRoomFingerprint(state.room);
+          render();
         }
-      });
+      } catch (err) {
+        showToast("Network error placing bid.", "danger");
+      } finally {
+        pendingMutations = Math.max(0, pendingMutations - 1);
+      }
     };
 
-    window.passCurrentPlayer = () => {
+    window.passCurrentPlayer = async () => {
       const room = state.room;
       if (room.status !== 'bidding') return;
       if (room.paused) {
@@ -1374,20 +2567,62 @@
       }
 
       SoundFX.pass();
-      syncRoomState((r) => {
-        if (r.status !== 'bidding' || r.paused) return;
-        if (r.auction.highestBidderId === state.myPlayerId) return;
-        r.auction.passedIds = r.auction.passedIds || [];
-        if (!r.auction.passedIds.includes(state.myPlayerId)) {
-          r.auction.passedIds.push(state.myPlayerId);
-          const me = r.players[state.myPlayerId];
-          r.auction.lastEvent = `${me ? me.name : 'Manager'} passed.`;
+
+      if (state.mode === 'solo') {
+        syncRoomState((r) => {
+          if (r.status !== 'bidding' || r.paused) return;
+          if (r.auction.highestBidderId === state.myPlayerId) return;
+          r.auction.passedIds = r.auction.passedIds || [];
+          if (!r.auction.passedIds.includes(state.myPlayerId)) {
+            r.auction.passedIds.push(state.myPlayerId);
+            const me = r.players[state.myPlayerId];
+            r.auction.lastEvent = `${me ? me.name : 'Manager'} passed.`;
+
+            // Deduct proportional share (BID_DURATION_MS / eligible managers)
+            const eligible = getEligibleManagers(r);
+            const stepDeduct = Math.floor(BID_DURATION_MS / Math.max(2, eligible.length));
+            r.auction.deadline = Math.max(Date.now(), (r.auction.deadline || Date.now()) - stepDeduct);
+          }
+          if (shouldEndRoundImmediately(r)) {
+            SoundFX.gavel();
+            resolveCurrentAuctionRound(r);
+          }
+        });
+        return;
+      }
+
+      // Online atomic server-side pass + proportional clock deduction
+      pendingMutations++;
+      try {
+        const res = await fetch(`${API_URL}?code=${encodeURIComponent(room.code)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "pass",
+            playerId: state.myPlayerId,
+            bidDurationMs: BID_DURATION_MS
+          })
+        });
+        const data = await res.json();
+        if (data.room) {
+          state.room = data.room;
+          if (shouldEndRoundImmediately(state.room) || Date.now() >= (state.room.auction?.deadline || 0)) {
+            SoundFX.gavel();
+            resolveCurrentAuctionRound(state.room);
+            state.room.rev = (state.room.rev || 0) + 1;
+            await fetch(`${API_URL}?code=${encodeURIComponent(room.code)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "syncState", room: state.room })
+            });
+          }
+          lastRenderedHash = getRoomFingerprint(state.room);
+          render();
         }
-        if (shouldEndRoundImmediately(r)) {
-          SoundFX.gavel();
-          resolveCurrentAuctionRound(r);
-        }
-      });
+      } catch (err) {
+      } finally {
+        pendingMutations = Math.max(0, pendingMutations - 1);
+      }
     };
 
     window.finishAuctionEarlyAndJudge = () => {
@@ -1407,7 +2642,7 @@
     };
 
     // =========================================================================
-    // 9. SQUAD FORMATION, TAP-TO-SWAP & LOCK-IN ACTIONS
+    // 10. SQUAD FORMATION, TAP-TO-SWAP & LOCK-IN ACTIONS
     // =========================================================================
     window.changeFormation = (newFormation) => {
       SoundFX.tap();
@@ -1499,7 +2734,7 @@
     };
 
     // =========================================================================
-    // 10. 200ms GAME LOOP (SMOOTH BAR TIMER + AI BOTS + ZERO-FLICKER UPDATES)
+    // 11. 200ms GAME LOOP (SMOOTH BAR TIMER + AI BOTS)
     // =========================================================================
     let gameLoopTimer = null;
     let lastBotActionAt = 0;
@@ -1555,7 +2790,7 @@
             return;
           }
 
-          if (state.mode === 'solo' && !room.paused && now - lastBotActionAt > 1600) {
+          if (state.mode === 'solo' && !room.paused && now - lastBotActionAt > 1500) {
             runSoloBotLogic(room, now);
           }
         } else if (room.status === 'revealing') {
@@ -1581,7 +2816,8 @@
         p.isBot &&
         (p.squad || []).length < cfg.totalSquad &&
         !(room.auction.passedIds || []).includes(p.id) &&
-        room.auction.highestBidderId !== p.id
+        room.auction.highestBidderId !== p.id &&
+        !managerAlreadyHasVariant(p, meta)
       );
 
       if (bots.length === 0) return;
@@ -1591,14 +2827,16 @@
       const statScore = meta.goals * 0.45 + meta.assists * 0.35 + (meta.cleanSheets || 0) * 0.65;
       const maxWilling = Math.min(bot.budget, Math.max(3.5, Math.min(34, statScore * 0.65 + (Math.random() * 8))));
       const curBid = room.auction.currentBid || 0;
-      const nextBid = curBid === 0 ? 0.5 : Number((curBid + (Math.random() > 0.75 ? 1.0 : 0.5)).toFixed(1));
+      const nextBid = curBid === 0
+        ? (Math.random() > 0.7 ? 1.0 : 0.5)
+        : Number((curBid + (Math.random() > 0.75 ? 1.0 : 0.5)).toFixed(1));
 
       syncRoomState((r) => {
         if (r.status !== 'bidding' || r.paused) return;
         const b = r.players[bot.id];
         if (!b || (r.auction.passedIds || []).includes(b.id) || r.auction.highestBidderId === b.id) return;
 
-        if (nextBid <= maxWilling && nextBid <= b.budget && Math.random() > 0.22) {
+        if (nextBid <= maxWilling && nextBid <= b.budget && Math.random() > 0.24) {
           if (r.auction.highestBidderId === state.myPlayerId) SoundFX.outbid();
           else SoundFX.bid();
           r.auction.currentBid = nextBid;
@@ -1609,6 +2847,10 @@
           r.auction.passedIds = r.auction.passedIds || [];
           r.auction.passedIds.push(b.id);
           r.auction.lastEvent = `${b.name} passed.`;
+
+          const eligible = getEligibleManagers(r);
+          const stepDeduct = Math.floor(BID_DURATION_MS / Math.max(2, eligible.length));
+          r.auction.deadline = Math.max(Date.now(), (r.auction.deadline || Date.now()) - stepDeduct);
         }
 
         if (shouldEndRoundImmediately(r)) {
@@ -1619,7 +2861,7 @@
     }
 
     // =========================================================================
-    // 11. AVATAR MODAL & REWARD UNLOCKS
+    // 12. AVATAR MODAL & REWARD UNLOCKS
     // =========================================================================
     window.openAvatarModal = (avatarId) => {
       SoundFX.tap();
@@ -1701,14 +2943,18 @@
     }
 
     // =========================================================================
-    // 12. SCREEN RENDERERS (HOME, LOBBY, GAME, LOCK-IN, JUDGING)
+    // 13. SCREEN RENDERERS
     // =========================================================================
     function render() {
       const app = document.getElementById('app');
       if (!app) return;
 
       const activeEl = document.activeElement;
-      const activeId = activeEl && (activeEl.id === 'input-manager-name' || activeEl.id === 'input-room-code') ? activeEl.id : null;
+      const activeId = activeEl && (
+        activeEl.id === 'input-manager-name' ||
+        activeEl.id === 'input-room-code' ||
+        activeEl.id === 'input-lobby-name'
+      ) ? activeEl.id : null;
       const selStart = activeId ? activeEl.selectionStart : null;
 
       if (state.screen === 'home') {
@@ -1752,7 +2998,7 @@
               BEGGARS CAN BE <span class="text-emerald-400">CHOOSERS</span>
             </h1>
             <p class="text-slate-400 text-xs mt-2 max-w-xs mx-auto">
-              €100M budget. Hidden ratings. Bluffs, legends & club chemistry. Outbid 3 friends and build the highest-rated XI.
+              €100M budget. Multi-era stars, iconic teammate bonds & personal rivals. Outbid 3 friends!
             </p>
           </div>
 
@@ -1847,6 +3093,9 @@
       const room = state.room;
       const isHost = room.hostId === state.myPlayerId;
       const players = Object.values(room.players || {});
+      const me = room.players[state.myPlayerId];
+      const cfg = FORMAT_CONFIGS[room.format] || FORMAT_CONFIGS['5v5'];
+      const totalDeckCap = Math.min(MYSTERY_PLAYERS.length, (cfg.totalSquad * Math.max(2, players.length)) + 16);
 
       return `
         <div class="flex-1 flex flex-col justify-between px-4 py-6 max-w-md mx-auto w-full">
@@ -1868,13 +3117,35 @@
                   Copy
                 </button>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">Share this 4-letter code with up to 3 friends</p>
+              <p class="text-[11px] text-slate-400 mt-1">
+                Auction Pool Cap: <strong class="text-white">${totalDeckCap} Mystery Players</strong> max
+              </p>
             </div>
+
+            <!-- In-Lobby Name Editor (Host & Guests can change name safely without breaking room code) -->
+            ${me ? `
+              <div class="mt-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center gap-2">
+                <input
+                  id="input-lobby-name"
+                  type="text"
+                  maxlength="18"
+                  value="${escapeHtml(me.name)}"
+                  placeholder="Your manager name..."
+                  class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-400"
+                />
+                <button
+                  onclick="updateManagerNameInLobby(document.getElementById('input-lobby-name').value)"
+                  class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase"
+                >
+                  Save Name
+                </button>
+              </div>
+            ` : ''}
 
             <div class="mt-4">
               <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Select Squad Format</div>
               <div class="grid grid-cols-3 gap-2">
-                ${Object.entries(FORMAT_CONFIGS).map(([key, cfg]) => {
+                ${Object.entries(FORMAT_CONFIGS).map(([key, fCfg]) => {
                   const active = room.format === key;
                   return `
                     <button
@@ -1882,8 +3153,8 @@
                       ${!isHost ? 'disabled' : ''}
                       class="p-3 rounded-2xl border text-center transition ${active ? 'bg-emerald-500/15 border-emerald-400 text-white' : 'bg-slate-900/70 border-slate-800 text-slate-400'} ${!isHost ? 'cursor-default' : 'hover:border-slate-600'}"
                     >
-                      <div class="font-display text-lg font-black">${cfg.label}</div>
-                      <div class="text-[10px] font-semibold opacity-80">${cfg.starters} XI + ${cfg.bench} Sub</div>
+                      <div class="font-display text-lg font-black">${fCfg.label}</div>
+                      <div class="text-[10px] font-semibold opacity-80">${fCfg.starters} XI + ${fCfg.bench} Sub</div>
                     </button>
                   `;
                 }).join('')}
@@ -1933,6 +3204,7 @@
       const cfg = FORMAT_CONFIGS[room.format] || FORMAT_CONFIGS['5v5'];
       const isHost = room.hostId === state.myPlayerId;
       const muted = SoundFX.isMuted();
+      const totalCards = (room.deck || []).length;
 
       return `
         <div class="flex-1 flex flex-col max-w-lg w-full mx-auto pb-24">
@@ -1987,7 +3259,7 @@
               class="flex flex-col items-center py-1.5 rounded-xl transition ${state.activeTab === 'auction' ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'}"
             >
               <span class="text-base">🔨</span>
-              <span class="text-[11px] font-extrabold">Auction #${(room.currentIndex || 0) + 1}</span>
+              <span class="text-[11px] font-extrabold">Card ${(room.currentIndex || 0) + 1}/${totalCards}</span>
             </button>
             <button
               type="button"
@@ -2016,6 +3288,7 @@
       const cfg = FORMAT_CONFIGS[room.format] || FORMAT_CONFIGS['5v5'];
       const playerId = room.deck[room.currentIndex];
       const meta = MYSTERY_PLAYERS.find(m => m.id === playerId) || MYSTERY_PLAYERS[0];
+      const totalCards = (room.deck || []).length;
 
       if (room.status === 'revealing' && room.reveal) {
         const revMeta = MYSTERY_PLAYERS.find(m => m.id === room.reveal.playerId) || meta;
@@ -2026,7 +3299,7 @@
               ${won ? '🎉 GONE! SOLD!' : '⏭️ PASSED BY ALL'}
             </div>
             <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">${revMeta.season} • ${revMeta.pos}</div>
-            <h2 class="font-display text-3xl sm:text-4xl font-black text-white uppercase mt-1">${revMeta.name}</h2>
+            <h2 class="font-display text-3xl sm:text-4xl font-black text-white uppercase mt-1">${revMeta.baseName}</h2>
             <div class="text-sm font-extrabold text-amber-400 mt-1">${revMeta.club} (${revMeta.league})</div>
 
             <div class="mt-5 p-4 rounded-2xl bg-slate-900/90 border border-slate-800">
@@ -2042,21 +3315,27 @@
         `;
       }
 
-      const curBid = room.auction.currentBid || 0;
+      const curBid = Number(room.auction.currentBid || 0);
       const highestBidder = room.auction.highestBidderId ? room.players[room.auction.highestBidderId] : null;
       const iAmHighest = room.auction.highestBidderId === me.id;
       const iPassed = (room.auction.passedIds || []).includes(me.id);
       const mySquadFull = (me.squad || []).length >= cfg.totalSquad;
+      const alreadyHaveVariant = managerAlreadyHasVariant(me, meta);
+
       const now = Date.now();
       const remaining = room.paused
         ? (room.pausedRemainingMs || BID_DURATION_MS)
         : Math.max(0, (room.auction.deadline || now) - now);
       const pct = Math.max(0, Math.min(100, (remaining / BID_DURATION_MS) * 100));
 
+      // Direct opening bid if curBid === 0; otherwise increment
       const bid05 = curBid === 0 ? 0.5 : Number((curBid + 0.5).toFixed(1));
       const bid1 = curBid === 0 ? 1.0 : Number((curBid + 1.0).toFixed(1));
       const bid5 = curBid === 0 ? 5.0 : Number((curBid + 5.0).toFixed(1));
-      const disabledBid = room.paused || iPassed || mySquadFull || iAmHighest;
+      const disabledBid = room.paused || iPassed || mySquadFull || iAmHighest || alreadyHaveVariant;
+
+      // Show 2 random pre-selected clues for this card
+      const shownClues = (room.roundClues && room.roundClues[meta.id]) || meta.clues.slice(0, 2);
 
       return `
         <div class="space-y-3">
@@ -2077,7 +3356,9 @@
           <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border border-slate-700/80 rounded-3xl p-4 shadow-xl relative overflow-hidden">
             <div class="flex items-center justify-between">
               <div>
-                <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Mystery Player #${(room.currentIndex || 0) + 1}</span>
+                <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                  Mystery Player #${(room.currentIndex || 0) + 1} of ${totalCards}
+                </span>
                 <div class="font-display text-2xl font-black text-white mt-0.5">Season ${meta.season}</div>
               </div>
               <div class="flex items-center gap-2">
@@ -2127,9 +3408,9 @@
             </div>
 
             <div class="mt-3 bg-slate-950/90 border border-slate-800 rounded-2xl p-3">
-              <div class="text-[10px] font-black uppercase tracking-wider text-amber-400 mb-1.5">🕵️ Scouting Clues</div>
-              <ul class="space-y-1 text-xs text-slate-300">
-                ${meta.clues.map(c => `<li class="flex items-start gap-1.5"><span class="text-emerald-400 font-bold">•</span><span>${c}</span></li>`).join('')}
+              <div class="text-[10px] font-black uppercase tracking-wider text-amber-400 mb-1.5">🕵️ Random Scouting Clues (2)</div>
+              <ul class="space-y-1.5 text-xs text-slate-300">
+                ${shownClues.map(c => `<li class="flex items-start gap-1.5"><span class="text-emerald-400 font-bold">•</span><span>${c}</span></li>`).join('')}
               </ul>
             </div>
           </div>
@@ -2147,7 +3428,7 @@
                      ${renderCaricatureSVG(highestBidder.avatarId, 26, false)}
                      <span class="text-xs font-extrabold text-white">${escapeHtml(highestBidder.name)}</span>
                    </div>`
-                : `<span class="text-xs font-bold text-slate-500">Opens at €0.5M</span>`
+                : `<span class="text-xs font-bold text-slate-500">Open at €0.5M / €1M / €5M</span>`
               }
             </div>
           </div>
@@ -2156,9 +3437,13 @@
             <div class="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-center text-xs font-extrabold text-emerald-300">
               ✅ Your squad is complete! Waiting for other managers to finish drafting.
             </div>
+          ` : alreadyHaveVariant ? `
+            <div class="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-center text-xs font-extrabold text-rose-300">
+              🚫 Duplicate Player Blocked: You already signed a version of ${escapeHtml(meta.baseName)}!
+            </div>
           ` : iPassed ? `
             <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-center text-xs font-bold text-slate-400">
-              ⏭️ You passed on this player. Waiting for remaining bidders...
+              ⏭️ You passed on this player (time deducted). Waiting for remaining bidders...
             </div>
           ` : iAmHighest ? `
             <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-center text-xs font-extrabold text-amber-300">
@@ -2178,14 +3463,14 @@
                 ${disabledBid || bid1 > me.budget ? 'disabled' : ''}
                 class="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black text-xs uppercase shadow-md transition"
               >
-                +€1M
+                ${curBid === 0 ? '€1.0M' : '+€1M'}
               </button>
               <button
                 onclick="placeBid(5.0)"
                 ${disabledBid || bid5 > me.budget ? 'disabled' : ''}
                 class="py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black text-xs uppercase shadow-md transition"
               >
-                +€5M
+                ${curBid === 0 ? '€5.0M' : '+€5M'}
               </button>
               <button
                 onclick="passCurrentPlayer()"
@@ -2267,7 +3552,7 @@
                       }
                     </div>
                     <div class="text-[10px] font-extrabold truncate mt-0.5">
-                      ${meta ? escapeHtml(meta.name.split(' ').pop()) : 'Empty'}
+                      ${meta ? escapeHtml(meta.baseName.split(' ').pop()) : 'Empty'}
                     </div>
                   </div>
                 </button>
@@ -2361,7 +3646,7 @@
                                 <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-black text-[10px]">${meta.pos}</span>
                                 <div>
                                   <div class="font-bold text-white">${escapeHtml(meta.name)}</div>
-                                  <div class="text-[10px] text-slate-400">${meta.club} (${meta.season})</div>
+                                  <div class="text-[10px] text-slate-400">${meta.club}</div>
                                 </div>
                               </div>
                               <div class="text-right">
@@ -2392,7 +3677,7 @@
     }
 
     // =========================================================================
-    // 13. FINAL LINEUP LOCK-IN SCREEN & CHEMISTRY WINNER JUDGING SCREEN
+    // 14. FINAL LINEUP LOCK-IN & JUDGING LEADERBOARD
     // =========================================================================
     function renderLockInScreen() {
       const room = state.room;
@@ -2409,7 +3694,7 @@
             </span>
             <h2 class="font-display text-3xl font-black text-white uppercase mt-1.5">Finalize Your Starting XI</h2>
             <p class="text-xs text-slate-400 mt-1">
-              Arrange your formation for natural positions + club/league chemistry, then lock in!
+              Arrange your formation for natural positions, iconic teammate bonds, and avoid bitter rivals!
             </p>
           </div>
 
@@ -2469,13 +3754,13 @@
         <div class="flex-1 flex flex-col px-4 py-6 max-w-lg mx-auto w-full">
           <div class="text-center">
             <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-black uppercase tracking-widest">
-              🏆 Final Ratings & Chemistry Revealed
+              🏆 Final Ratings, Bonds & Rivalries Revealed
             </div>
             <h1 class="font-display text-4xl font-black text-white uppercase mt-2">
               ${escapeHtml(champion.player.name)} Wins!
             </h1>
             <p class="text-xs text-slate-400 mt-1">
-              Final Score: <strong class="text-emerald-400">${champion.eval.totalScore}</strong> (Effective OVR + Bench + Chemistry)
+              Final Score: <strong class="text-emerald-400">${champion.eval.totalScore}</strong> (XI Eff. OVR + Bench + Bonds/Rivals)
             </p>
           </div>
 
@@ -2530,13 +3815,17 @@
 
                   ${ev.chemLinks.length > 0 ? `
                     <div class="mt-2.5 flex flex-wrap gap-1.5">
-                      ${ev.chemLinks.slice(0, 6).map(link => `
+                      ${ev.chemLinks.slice(0, 8).map(link => `
                         <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${
-                          link.type === 'club'
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                            : link.type === 'rival'
-                              ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                              : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                          link.type === 'bond'
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                            : link.type === 'personal_rival'
+                              ? 'bg-rose-600/25 text-rose-200 border border-rose-500/50'
+                              : link.type === 'club'
+                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                : link.type === 'club_rival'
+                                  ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                  : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
                         }">
                           ${link.delta > 0 ? `+${link.delta}` : link.delta} ${escapeHtml(link.label)}
                         </span>
